@@ -1,0 +1,11 @@
+.tools/
+.gradle/
+build/
+run*/
+out/
+bin/
+.idea/
+.vscode/
+*.iml
+*.log
+docs/mockups/

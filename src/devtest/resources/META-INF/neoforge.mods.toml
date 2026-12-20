@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+[[mods]]
+modId="mechanical_crafter_preview_devtest"
+version="1"
+displayName="Mechanical Crafter Preview: automatic test"

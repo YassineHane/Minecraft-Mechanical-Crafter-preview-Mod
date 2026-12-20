@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_mechanical_crafter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "create:mechanical_crafter" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "mechanical_crafter_preview:mechanical_crafter_blueprint" }
+    }
+  },
+  "requirements": [["has_mechanical_crafter", "has_the_recipe"]],
+  "rewards": { "recipes": ["mechanical_crafter_preview:mechanical_crafter_blueprint"] }
+}

@@ -1,0 +1,27 @@
+{
+  "textures": {
+    "board": "mechanical_crafter_preview:item/blueprint_board",
+    "back": "mechanical_crafter_preview:item/blueprint_board_back",
+    "particle": "mechanical_crafter_preview:item/blueprint_board_back"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 7.5],
+      "to": [16, 16, 8.5],
+      "faces": {
+        "south": { "uv": [0, 0, 16, 16], "texture": "#board" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#back" },
+        "up": { "uv": [0, 0, 16, 0.5], "texture": "#back" },
+        "down": { "uv": [0, 15.5, 16, 16], "texture": "#back" },
+        "west": { "uv": [0, 0, 0.5, 16], "texture": "#back" },
+        "east": { "uv": [15.5, 0, 16, 16], "texture": "#back" }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": { "translation": [0, 4, 1], "scale": [0.6, 0.6, 0.6] },
+    "ground": { "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5] },
+    "fixed": { "rotation": [0, 180, 0] },
+    "head": { "translation": [0, 13, 7] }
+  }
+}

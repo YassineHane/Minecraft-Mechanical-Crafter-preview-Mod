@@ -1,0 +1,41 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="vizpasjuste"
+description='''
+Pin a Mechanical Crafter recipe in JEI and read it off a blueprint in your hand while you fill the crafters.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.219,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="required"
+    versionRange="[6.0.0,)"
+    ordering="NONE"
+    side="BOTH"
+
+# Recipes are pinned from JEI. 19.27 is the first version where mods can add recipe buttons.
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="required"
+    versionRange="[19.27.0,)"
+    ordering="NONE"
+    side="CLIENT"

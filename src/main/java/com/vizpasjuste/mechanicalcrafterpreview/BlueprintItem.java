@@ -1,0 +1,63 @@
+package com.vizpasjuste.mechanicalcrafterpreview;
+
+import java.util.List;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+
+/** Shows the holder's pinned recipe. Holding right-click raises it, like a shield (but it blocks nothing). */
+public class BlueprintItem extends Item {
+    private static final ResourceLocation MECHANICAL_CRAFTER =
+            ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafter");
+
+    public BlueprintItem(Properties properties) {
+        super(properties);
+    }
+
+    /**
+     * Mechanical Crafters accept any item that is right-clicked onto them, even from the offhand.
+     * Stopping here, before the block gets the click, keeps the blueprint out of the crafter.
+     */
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        ResourceLocation block = BuiltInRegistries.BLOCK.getKey(
+                context.getLevel().getBlockState(context.getClickedPos()).getBlock());
+        return block.equals(MECHANICAL_CRAFTER) ? InteractionResult.FAIL : InteractionResult.PASS;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(player.getItemInHand(hand));
+    }
+
+    /** Only the pose: blocking damage depends on the SHIELD_BLOCK ability, which this item doesn't have. */
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.BLOCK;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return 72000;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.pin").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.raise").withStyle(ChatFormatting.GRAY));
+    }
+}
