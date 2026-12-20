@@ -10,7 +10,8 @@ Version 1.0.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1
 
 ## Not confirmed yet
 Run `gradlew runClientAutotest` (PASS/FAIL lines in the log, screenshots in `run-devtest/screenshots`).
-The test's click on the pin button was missing the button; that was just fixed and needs a full run.
+**Start here:** the test still reports that clicking the pin button does not pin the recipe, even after its click position was
+fixed. Not known yet whether the mod or the simulated click is at fault. Try it by hand first with `gradlew runClient`.
 - [ ] Clicking the button pins the recipe, clicking again unpins, pinning another replaces it
 - [ ] The recipe name and items are drawn correctly on the board (position, size, lighting, night)
 - [ ] Recipes over 5x5 are greyed out with a tooltip
