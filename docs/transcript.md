@@ -2315,3 +2315,283 @@ while(<>){ my $e=eval{$js->decode($_)} or next; next if $e->{isSidechain}||$e->{
 [... shortened]
 ~~~~~~
 
+**Result**
+
+~~~~~~text
+--- original license
+MIT License
+
+Copyright (c) 2026 YassineHane
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+Initial commit
+
+ LICENSE | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+  2317  10892 111861 docs/transcript.md
+6
+--- test
+AUTOTEST FAIL clicking the button pins the recipe
+AUTOTEST PASS holding right-click raises the board
+AUTOTEST PASS raised board does not block
+AUTOTEST PASS releasing right-click lowers the board
+AUTOTEST PASS raised board does not slow you down (6.216170554523105 vs 6.216170554523105)
+AUTOTEST PASS blueprint in offhand: crafter stays empty
+AUTOTEST PASS blueprint in offhand: still in the offhand
+AUTOTEST PASS blueprint in offhand: board not raised by a crafter
+AUTOTEST PASS item in main hand still goes into the crafter
+AUTOTEST PASS empty hand still takes the item out, blueprint does not go in
+AUTOTEST PASS blueprint in main hand: crafter stays empty
+AUTOTEST PASS blueprint in main hand: still in hand
+01_blank_rest.png
+02_jei.png
+03_jei_pinned.png
+04_rest.png
+05_raised.png
+06_mainhand_rest.png
+07_mainhand_raised.png
+08_both_hands.png
+~~~~~~
+
+## Claude
+
+Your licence was MIT too, with your name on it, so I'm restoring it. The fixed test still says the pin click fails, so that goes at the top of the TODO. Pushing both now.
+
+**Tool: Bash** Commit and push transcript, license and TODO
+
+~~~~~~text
+cd /c/Users/yassi/Desktop/workspace/Minecraft_mechanical_crafter_reciepe_blueprint_mod
+git checkout -q ceea71f -- LICENSE
+perl -0pi -e 's/The test.s click on the pin button.*?full run\./**Start here:** the test still reports that clicking the pin button does not pin the recipe, even after its click position was\nfixed. Not known yet whether the mod or the simulated click is at fault. Try it by hand first with `gradlew runClient`./s' TODO.md
+sed -n 14,20p TODO.md
+git add -A 2>/dev/null; git commit -q -m "Add conversation transcript, restore original license, update TODO
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+GIT_TERMINAL_PROMPT=0 timeout 45 git push 2>&1 | tail -2; git status -sb | head -3
+~~~~~~
+
+**Tool: Read** c:\Users\yassi\Desktop\workspace\Minecraft_mechanical_crafter_reciepe_blueprint_mod\run-devtest\screenshots\03_jei_pinned.png
+
+~~~~~~text
+{"file_path":"c:\\Users\\yassi\\Desktop\\workspace\\Minecraft_mechanical_crafter_reciepe_blueprint_mod\\run-devtest\\screenshots\\03_jei_pinned.png"}
+~~~~~~
+
+**Result**
+
+~~~~~~text
+fixed. Not known yet whether the mod or the simulated click is at fault. Try it by hand first with `gradlew runClient`.
+- [ ] Clicking the button pins the recipe, clicking again unpins, pinning another replaces it
+- [ ] The recipe name and items are drawn correctly on the board (position, size, lighting, night)
+- [ ] Recipes over 5x5 are greyed out with a tooltip
+- [ ] "Any planks" slots show what you carry, otherwise cycle
+- [ ] Smaller recipes are centred
+- [ ] The pin survives death, changing dimension and relogging
+To https://github.com/YassineHane/Minecraft-Mechanical-Crafter-preview-Mod.git
+   a8f9fd6..460ca38  main -> main
+## main...origin/main
+~~~~~~
+
+**Result**
+
+~~~~~~text
+[image]
+~~~~~~
+
+## Claude
+
+Everything is pushed to [your GitHub repo](https://github.com/YassineHane/Minecraft-Mechanical-Crafter-preview-Mod), so you can go. **The mod isn't ready to use yet: in my test, clicking the pin button doesn't pin the recipe.** I don't know yet whether the mod or my simulated click is at fault, so don't send it to your friend.
+
+**Works in the test game (Create + JEI only)**
+- The pin button and its tooltip appear next to the recipe in JEI.
+- Holding right-click raises the board like a shield, with no slowdown and no damage blocking.
+- The blueprint can't end up inside a crafter, and Create's own clicks still work.
+- You can craft it from a Crafting Blueprint and any sign.
+
+**Not tested yet**
+- Nothing has been pinned so far, so I've never seen the recipe name and items drawn on the board.
+- I haven't tried it in your real modpack or on a server with two players. I haven't copied anything into your pack either.
+
+The full list is in [TODO.md](TODO.md), starting with the pin problem. The last test run was still going when I pushed, so its later results aren't in there.
+
+**About the transcript**
+- It's in [docs/transcript.md](docs/transcript.md) and covers the conversation up to just before that last push.
+- Your repo is public, so I removed your email and game account IDs.
+- I also shortened long tool output and left out images and my internal reasoning, so it isn't word for word.
+- Commits use a GitHub no-reply address instead of your Gmail.
+
+When you're back, say "continue" and I'll start with the pin button.
+
+## User
+
+<task-notification>
+<task-id>b0nq6cnt6</task-id>
+<tool-use-id>toolu_01L7ybcFks2vXH1ddwbtpFw8</tool-use-id>
+<output-file>C:\Users\yassi\AppData\Local\Temp\claude\a79ce5d2c2141a15\61881aa0-afa1-4dff-b725-422df1585244\tasks\b0nq6cnt6.output</output-file>
+<status>completed</status>
+<summary>Background command "Fix the click position and rerun the in-game test" completed (exit code 0)</summary>
+</task-notification>
+
+## Claude
+
+The test run finished after I pushed. Checking what it says about the pin button.
+
+**Tool: Bash** Read the finished test results and trace the JEI click path
+
+~~~~~~text
+cd /c/Users/yassi/Desktop/workspace/Minecraft_mechanical_crafter_reciepe_blueprint_mod; S=/c/Users/yassi/AppData/Local/Temp/claude/s/184563748553/scratchpad; grep -E "AUTOTEST" $S/run1.log | sed 's/.*AUTOTEST/AUTOTEST/'; grep -nE "ERROR|Exception|pin_recipe|pinned" $S/run1.log | head -20
+cd $S/jeisrc; F=$(find impl -name RecipesGui.java | head -1); grep -n -A22 "boolean mouseClicked\|boolean mouseReleased" $F; grep -rn "MouseButtonReleased\|MouseButtonPressed" impl --include=*.java | head; sed -n 1,60p $S/mc/net/neoforged/neoforge/attachment/AttachmentSync.java 2>/dev/null | head -5; find $S/mc -name "AttachmentSync.java" | head -1 | xargs grep -n "syncUpdate\|syncInitial\|public static" 
+~~~~~~
+
+**Tool: Read** c:\Users\yassi\Desktop\workspace\Minecraft_mechanical_crafter_reciepe_blueprint_mod\run-devtest\screenshots\17_crushing_wheel.png
+
+~~~~~~text
+{"file_path":"c:\\Users\\yassi\\Desktop\\workspace\\Minecraft_mechanical_crafter_reciepe_blueprint_mod\\run-devtest\\screenshots\\17_crushing_wheel.png"}
+~~~~~~
+
+**Result**
+
+~~~~~~text
+AUTOTEST FAIL clicking the button pins the recipe
+AUTOTEST PASS holding right-click raises the board
+AUTOTEST PASS raised board does not block
+AUTOTEST PASS releasing right-click lowers the board
+AUTOTEST PASS raised board does not slow you down (6.216170554523105 vs 6.216170554523105)
+AUTOTEST PASS blueprint in offhand: crafter stays empty
+AUTOTEST PASS blueprint in offhand: still in the offhand
+AUTOTEST PASS blueprint in offhand: board not raised by a crafter
+AUTOTEST PASS item in main hand still goes into the crafter
+AUTOTEST PASS empty hand still takes the item out, blueprint does not go in
+AUTOTEST PASS blueprint in main hand: crafter stays empty
+AUTOTEST PASS blueprint in main hand: still in hand
+AUTOTEST FAIL pinning another recipe replaces the first
+AUTOTEST FAIL a 7x7 recipe can't be pinned
+AUTOTEST FAIL shaped crafting in crafters can be pinned
+AUTOTEST FAIL pin survives death
+AUTOTEST FAIL pin survives changing dimension
+AUTOTEST FAIL pin survives relogging
+AUTOTEST PASS clicking the button again unpins
+AUTOTEST PASS craftable from a crafting blueprint and a sign
+AUTOTEST finished with 7 failure(s)
+50:[19:59:52] [main/WARN] [mixin/]: Error loading class: org/jetbrains/annotations/ApiStatus$ScheduledForRemoval (java.lang.ClassNotFoundException: org.jetbrains.annotations.ApiStatus$ScheduledForRemoval)
+195:[20:00:51] [autotest/INFO] [co.vi.me.de.AutoTest/]: AUTOTEST FAIL a 7x7 recipe can't be pinned
+196:[20:00:53] [autotest/INFO] [co.vi.me.de.AutoTest/]: AUTOTEST FAIL
+[... shortened]
+~~~~~~
+
+**Result**
+
+~~~~~~text
+[image]
+~~~~~~
+
+## Claude
+
+The board itself looks good now. JEI's recipe screen doesn't handle clicks directly, so I'm looking for where it listens for them.
+
+**Tool: Bash** Trace how JEI receives mouse clicks
+
+~~~~~~text
+S=/c/Users/yassi/AppData/Local/Temp/claude/s/184563748553/scratchpad; cd $S/jeisrc; curl -sSf https://maven.blamejared.com/mezz/jei/jei-1.21.1-neoforge/19.76.1.484/jei-1.21.1-neoforge-19.76.1.484-sources.jar -o nf.jar && unzip -qo nf.jar -d impl; grep -rnE "MouseButton(Pressed|Released)|MouseInput" impl --include=*.java | grep -v "^.*import" | head; grep -nE "mouse|InputHandler" $(find impl -name RecipesGui.java) | head -20; sed '/^import/d' $(find impl -name ClientInputHandler.java) | grep -n -A30 "onGuiMouseClicked\|onGuiMouseReleased" | head -90; grep -n -B4 -A32 "private void onPress(" $S/mc/net/minecraft/client/MouseHandler.java | head -110
+~~~~~~
+
+**Result**
+
+~~~~~~text
+impl/mezz/jei/common/input/UserInput.java:85:		return isMouseInput() && phase == InputPhase.PRESS;
+impl/mezz/jei/common/input/UserInput.java:92:	public boolean isMouseInput() {
+impl/mezz/jei/common/input/UserInput.java:121:		return isMouseInput() && handler.mouseClicked(mouseX, mouseY, key.getValue());
+impl/mezz/jei/gui/input/GuiInputController.java:79:			if (interaction == null && ingredientDrag == null && target != null && target.blocksUnhandledMouseInput()) {
+impl/mezz/jei/gui/input/GuiInputController.java:192:			return target.controls().scroll(mouseX, mouseY, scrollX, scrollY) || target.blocksUnhandledMouseInput();
+impl/mezz/jei/gui/input/GuiInputScene.java:154:				target.blocksUnhandledMouseInput();
+impl/mezz/jei/gui/input/handlers/SearchInputLayer.java:60:			.blockUnhandledMouseInput()
+impl/mezz/jei/gui/input/handlers/SearchInputLayer.java:78:			if (input.isMouseInput() && textFieldFilter.isCompletionMouseOver(input.getMouseX(), input.getMouseY())) {
+impl/mezz/jei/gui/input/InputArea.java:19: * @param blocksUnhandledMouseInput whether to block mouse input from reaching the Minecraft screen
+impl/mezz/jei/gui/input/InputArea.java:30:public record InputArea(String name, IMouseOverable area, boolean blocksUnhandledMouseInput, IInputTarget controls,
+86:	private final ResizeInputHandler resizeInputHandler = new ResizeInputHandler(this);
+185:		Internal.registerRuntimeListenerRemoval(clientConfig.guiResizeEnabled().addListener(v -> resizeInputHandler.resetInput()));
+280:			new 
+[... shortened]
+~~~~~~
+
+## Claude
+
+Found it: JEI listens to Minecraft's real mouse events, and my test called the screen directly, skipping them. So this was the test, not the button. I'll send clicks the way the physical mouse does.
+
+**Tool: Bash** Send real mouse clicks in the test and rerun it
+
+~~~~~~text
+cd /c/Users/yassi/Desktop/workspace/Minecraft_mechanical_crafter_reciepe_blueprint_mod; F=src/devtest/java/com/vizpasjuste/mechanicalcrafterpreview/devtest/AutoTest.java; L=/c/Users/yassi/AppData/Local/Temp/claude/s/184563748553/scratchpad/run1.log
+perl -0pi -e 's/            mc\.screen\.mouseClicked\(mouse\[0\], mouse\[1\], 0\);\n            mc\.screen\.mouseReleased\(mouse\[0\], mouse\[1\], 0\);\n        \}\);/            mouseButton(mouse, 1);\n            mouseButton(mouse, 0);\n        });/; s/    private <T> void showRecipe\(/    \/** JEI only sees clicks that come in through Minecraft\x27s mouse handler, like those of a real mouse. *\/\n    private void mouseButton(int[] at, int action) {\n        try {\n            double scale = mc.getWindow().getGuiScale();\n            for (int axis = 0; axis < 2; axis++) {\n                var position = net.minecraft.client.MouseHandler.class.getDeclaredField(axis == 0 ? "xpos" : "ypos");\n                position.setAccessible(true);\n                position.setDouble(mc.mouseHandler, at[axis] * scale);\n            }\n            var press = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);\n            press.setAccessible(true);\n            press.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, action, 0);\n        } catch (ReflectiveOperationException e) {\n            throw new IllegalStateException(e);\n        }\n    }\n\n    private <T> void showReci
+[... shortened]
+~~~~~~
+
+**Result**
+
+~~~~~~text
+AUTOTEST PASS clicking the button pins the recipe
+AUTOTEST PASS holding right-click raises the board
+AUTOTEST PASS raised board does not block
+AUTOTEST PASS releasing right-click lowers the board
+AUTOTEST PASS raised board does not slow you down (6.432029621392596 vs 6.334029618024934)
+AUTOTEST PASS blueprint in offhand: crafter stays empty
+AUTOTEST PASS blueprint in offhand: still in the offhand
+AUTOTEST PASS blueprint in offhand: board not raised by a crafter
+AUTOTEST PASS item in main hand still goes into the crafter
+AUTOTEST PASS empty hand still takes the item out, blueprint does not go in
+AUTOTEST PASS blueprint in main hand: crafter stays empty
+AUTOTEST PASS blueprint in main hand: still in hand
+AUTOTEST PASS pinning another recipe replaces the first
+AUTOTEST PASS a 7x7 recipe can't be pinned
+AUTOTEST PASS shaped crafting in crafters can be pinned
+AUTOTEST PASS pin survives death
+AUTOTEST PASS pin survives changing dimension
+AUTOTEST PASS pin survives relogging
+AUTOTEST PASS clicking the button again unpins
+AUTOTEST PASS craftable from a crafting blueprint and a sign
+AUTOTEST finished with 0 failure(s)
+22
+~~~~~~
+
+## Claude
+
+All 20 checks pass, so the pin button was fine all along. Now I can finally see the recipe drawn on the board.
+
+## User
+
+[Request interrupted by user]
+
+## User
+
+stop here, push everything, I need to go, I ll resume later
+
+**Tool: Bash** Update TODO and transcript, commit and push
+
+~~~~~~text
+cd /c/Users/yassi/Desktop/workspace/Minecraft_mechanical_crafter_reciepe_blueprint_mod; S=/c/Users/yassi/AppData/Local/Temp/claude/s/184563748553/scratchpad
+cat > TODO.md <<'E'
+# TODO
+
+Version 1.0.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+All 20 checks of the automatic test pass (`gradlew runClientAutotest`).
+
+## Confirmed in the test game
+- The pin button in JEI pins a recipe, replaces the previous one, and unpins when clicked again
+- Recipes over 5x5 can't be pinned; regular shaped recipes in the "Automated Shaped Crafting" tab can
+- The pin survives death, changing dimension and relogging
+- Holding right-click raises the board, releasing lowers it, with no slowdown and no damage blocking
+- The blueprint can't end up in a Mechanical Crafter (offhand or main hand); Create's own clicks still work
+- Crafting recipe: Create Crafting Blueprint + any sign
+
+## Next: look at the screenshots
+**Start here.** The last run saved 22 screenshots in `run-devtest/screenshots` (not in git) that nobody has reviewed yet.
+- [ ] The recipe name and items are drawn correctly on the board (position, size, lighting, night)
+- [ ] "Any planks" slots show what you carry, otherwise cycle
+- [ ] Smaller recipes are centred
+- [ ] The button for recipes over 5x5 is greyed out with a tooltip
+- [ ] Look of the item in third person, dropped, in an item frame and in the inventory
+- [ ] Final check of the board position at rest and raised, and in the main hand
+
+## Not covered by the
+[... shortened]
+~~~~~~
+

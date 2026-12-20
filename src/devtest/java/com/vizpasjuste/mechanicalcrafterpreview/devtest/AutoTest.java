@@ -277,10 +277,27 @@ public class AutoTest {
             shot(screenshot);
         }
         client(() -> {
-            mc.screen.mouseClicked(mouse[0], mouse[1], 0);
-            mc.screen.mouseReleased(mouse[0], mouse[1], 0);
+            mouseButton(mouse, 1);
+            mouseButton(mouse, 0);
         });
         sleep(600);
+    }
+
+    /** JEI only sees clicks that come in through Minecraft's mouse handler, like those of a real mouse. */
+    private void mouseButton(int[] at, int action) {
+        try {
+            double scale = mc.getWindow().getGuiScale();
+            for (int axis = 0; axis < 2; axis++) {
+                var position = net.minecraft.client.MouseHandler.class.getDeclaredField(axis == 0 ? "xpos" : "ypos");
+                position.setAccessible(true);
+                position.setDouble(mc.mouseHandler, at[axis] * scale);
+            }
+            var press = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
+            press.setAccessible(true);
+            press.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, action, 0);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private <T> void showRecipe(String category, String recipe) {
