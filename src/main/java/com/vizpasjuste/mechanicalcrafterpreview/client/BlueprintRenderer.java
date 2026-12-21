@@ -101,16 +101,14 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     private static void drawTitle(Font font, ItemStack result, PoseStack poseStack, MultiBufferSource buffer, int light) {
-        FormattedText title = result.getHoverName();
-        if (result.getCount() > 1) {
-            title = Component.translatable("gui." + MechanicalCrafterPreview.MOD_ID + ".title_with_count",
-                    result.getHoverName(), result.getCount());
-        }
-        // Long names shrink to fit, and are cut off only when they would become too small to read.
-        if (font.width(title) > TITLE_MAX_WIDTH) {
+        Component name = result.getHoverName();
+        Component title = withCount(name, result.getCount());
+        // Long names shrink to fit. When they would become too small to read the name is cut off, never the count.
+        int excess = font.width(title) - TITLE_MAX_WIDTH;
+        if (excess > 0) {
             String dots = "...";
-            title = FormattedText.composite(
-                    font.substrByWidth(title, TITLE_MAX_WIDTH - font.width(dots)), FormattedText.of(dots));
+            FormattedText start = font.substrByWidth(name, font.width(name) - excess - font.width(dots));
+            title = withCount(Component.literal(start.getString() + dots), result.getCount());
         }
         FormattedCharSequence line = Language.getInstance().getVisualOrder(title);
         float width = font.width(line);
@@ -123,6 +121,12 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
         font.drawInBatch(line, -width / 2, -3.5F, 0xFFFFFFFF, false, poseStack.last().pose(), buffer,
                 Font.DisplayMode.NORMAL, 0, light);
         poseStack.popPose();
+    }
+
+    private static Component withCount(Component name, int count) {
+        return count > 1
+                ? Component.translatable("gui." + MechanicalCrafterPreview.MOD_ID + ".title_with_count", name, count)
+                : name;
     }
 
     private static void drawItems(ItemRenderer itemRenderer, LocalPlayer player, CrafterGrid grid, PoseStack poseStack,
