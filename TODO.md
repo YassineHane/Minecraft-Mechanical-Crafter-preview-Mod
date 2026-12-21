@@ -1,6 +1,6 @@
 # TODO
 
-Version 1.0.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+Version 0.0.1 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
 All 20 checks of the automatic test pass (`gradlew runClientAutotest`).
 
 ## Confirmed in the test game
