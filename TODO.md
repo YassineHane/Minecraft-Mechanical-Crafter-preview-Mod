@@ -1,7 +1,7 @@
 # TODO
 
-Version 0.2.1 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
-All 52 checks of the automatic test pass
+Version 0.2.2 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+All 53 checks of the automatic test pass
 (`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang`).
 
 ## Confirmed in the test game
@@ -29,7 +29,7 @@ All 52 checks of the automatic test pass
 - The result's icon, the recipe name and the items are drawn correctly on the board, by day and at night, in either hand
 - Long names are cut off but always keep the item count
 - "Any planks" slots show what you carry, otherwise cycle
-- Smaller recipes are centred
+- Smaller recipes are at the bottom, centred, or just left of the centre when they can't be centred exactly
 - On a wall the board looks the same as in the hand, by day and at night, and is blank with nothing pinned
 - The button for recipes over 5x5 is greyed out with a tooltip
 - The item looks right in the inventory, dropped and in an item frame

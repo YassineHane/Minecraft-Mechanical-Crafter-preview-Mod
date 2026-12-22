@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
@@ -134,12 +135,17 @@ final class CrafterFiller {
         return pos.getX() * direction.getStepX() + pos.getZ() * direction.getStepZ();
     }
 
-    /** Every place in the wall with a crafter for each item, starting with the one the blueprint shows: the centre. */
+    /**
+     * Every place in the wall with a crafter for each item, best first: as low as possible, then closest to the centre,
+     * then left. On a wall as big as the blueprint's grid the first one is what the blueprint shows.
+     */
     private static List<Map<Cell, Ingredient>> placements(Map<Cell, MechanicalCrafterBlockEntity> wall, CrafterGrid grid) {
         int width = wall.keySet().stream().mapToInt(Cell::x).max().orElse(0) + 1;
         int height = wall.keySet().stream().mapToInt(Cell::y).max().orElse(0) + 1;
-        int centreX = Math.floorDiv(width - CrafterGrid.SIZE, 2);
-        int centreY = Math.floorDiv(height - CrafterGrid.SIZE, 2);
+        // The recipe's own columns count, not the grid's, so that it is also centred on walls of other widths
+        int[] columns = IntStream.range(0, grid.slots().size()).filter(i -> !grid.slots().get(i).isEmpty())
+                .map(i -> i % CrafterGrid.SIZE).sorted().toArray();
+        int firstPlusLast = columns.length == 0 ? 0 : columns[0] + columns[columns.length - 1];
 
         List<Cell> offsets = new ArrayList<>();
         for (int y = 1 - CrafterGrid.SIZE; y < height; y++) {
@@ -147,7 +153,9 @@ final class CrafterFiller {
                 offsets.add(new Cell(x, y));
             }
         }
-        offsets.sort(Comparator.comparingInt(o -> Math.abs(o.x - centreX) + Math.abs(o.y - centreY)));
+        // Places equally far from the centre stay in order, left one first
+        offsets.sort(Comparator.comparingInt((Cell o) -> -o.y)
+                .thenComparingInt(o -> Math.abs(2 * o.x + firstPlusLast - (width - 1))));
 
         List<Map<Cell, Ingredient>> placements = new ArrayList<>();
         for (Cell offset : offsets) {

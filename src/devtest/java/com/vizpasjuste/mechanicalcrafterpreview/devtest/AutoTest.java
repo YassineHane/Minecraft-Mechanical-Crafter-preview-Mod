@@ -240,7 +240,7 @@ public class AutoTest {
         check("shaped crafting in crafters can be pinned", "minecraft:piston".equals(pinned()));
         closeScreens();
         raise(true);
-        shot("16_piston_3x3_centred");
+        shot("16_piston_3x3_bottom");
         raise(false);
         pin("create:mechanical_crafting", CRUSHING_WHEEL, null);
         closeScreens();
@@ -478,15 +478,25 @@ public class AutoTest {
         check("fill: the crafters make the recipe", crafted("create:mechanical_pump"));
         command("kill @e[type=item]");
 
-        // A smaller recipe goes in the centre, like on the board
+        // A smaller recipe goes at the bottom, centred, like on the board
         connectedWall();
         setPinned("minecraft:piston");
         carry(blueprint(), ItemStack.EMPTY);
         give("minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:iron_ingot", 1, "minecraft:redstone", 1);
         click();
-        check("fill: small recipe is centred (" + wall() + ")", wall().equals("...../.CCC./.CIC./.CRC./....."));
+        check("fill: small recipe is at the bottom, centred (" + wall() + ")",
+                wall().equals("...../...../.CCC./.CIC./.CRC."));
         click();
         check("fill: already filled is explained", message().contains("already in the crafters"));
+
+        // One that can't be centred exactly goes left
+        connectedWall();
+        setPinned("mechanical_crafter_preview_devtest:planks_even");
+        carry(blueprint(), ItemStack.EMPTY);
+        give("minecraft:oak_planks", 4, "minecraft:white_wool", 2, "minecraft:shield", 1, "minecraft:chest", 1);
+        click();
+        check("fill: even recipe is at the bottom, left (" + wall() + ")",
+                wall().equals("...../...../...../OWWO./SOOC."));
 
         // Something else in the wall
         connectedWall();

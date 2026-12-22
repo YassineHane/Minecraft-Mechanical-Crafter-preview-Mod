@@ -31,7 +31,7 @@ public record CrafterGrid(List<Ingredient> slots, ItemStack result) {
         return shapeOf(recipe).filter(shape -> shape.width <= SIZE && shape.height <= SIZE).isPresent();
     }
 
-    /** Centres the recipe on the grid; when it can't be centred exactly it goes one slot up or left. */
+    /** Puts the recipe at the bottom of the grid, centred; when it can't be centred exactly it goes left of the centre. */
     public static Optional<CrafterGrid> of(Recipe<?> recipe, HolderLookup.Provider registries) {
         if (!fits(recipe)) {
             return Optional.empty();
@@ -39,7 +39,7 @@ public record CrafterGrid(List<Ingredient> slots, ItemStack result) {
         Shape shape = shapeOf(recipe).orElseThrow();
         List<Ingredient> slots = new ArrayList<>(Collections.nCopies(SIZE * SIZE, Ingredient.EMPTY));
         int left = (SIZE - shape.width) / 2;
-        int top = (SIZE - shape.height) / 2;
+        int top = SIZE - shape.height;
         List<Ingredient> ingredients = recipe.getIngredients();
         for (int i = 0; i < ingredients.size(); i++) {
             int x = left + i % shape.width;

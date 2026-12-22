@@ -6,7 +6,8 @@ read it off a blueprint in your hand or on a wall, then right-click the crafters
 - Click the pin next to a Mechanical Crafting recipe (up to 5x5) in JEI.
 - Hold the Mechanical Crafter Blueprint in either hand to see the recipe. Hold right-click to raise it.
 - Right-click the front of a Mechanical Crafter to put the recipe's items from your inventory into the connected
-  crafters. If something is missing, it puts in what you have and tells you the rest.
+  crafters. Recipes smaller than the wall go at the bottom, centred, or just left of the centre.
+  If something is missing, it puts in what you have and tells you the rest.
   To place items by hand instead, unpin the recipe or put the blueprint away. An empty hand still takes items out.
 - Sneak and right-click a wall to hang the blueprint there. Everyone sees their own pinned recipe on it.
   Right-click it to take it back.
