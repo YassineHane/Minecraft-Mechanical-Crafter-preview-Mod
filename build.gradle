@@ -80,7 +80,8 @@ neoForge {
             programArguments.addAll "--width", "1280", "--height", "720"
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
-        // Tests with the modpack: first copy its folders, without the Create and JEI jars, to run-pack
+        // Tests with the modpack. First copy its mods, config, kubejs, defaultconfigs, shaderpacks, local and data folders
+        // and options.txt to run-pack, and delete the Create and JEI jars there (the test game brings its own)
         clientAutotestPack {
             client()
             gameDirectory = project.file("run-pack")

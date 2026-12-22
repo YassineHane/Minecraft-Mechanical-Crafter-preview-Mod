@@ -42,7 +42,10 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
-/** Plays through the mod on its own: gradlew runClientAutotest. Logs PASS/FAIL lines and saves screenshots. */
+/**
+ * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the clientAutotest runs in
+ * build.gradle, which each play one part: main, fill (filling crafters) or pack (inside a copy of the modpack).
+ */
 @Mod(value = "mechanical_crafter_preview_devtest", dist = Dist.CLIENT)
 public class AutoTest {
     private static final Logger LOG = LogUtils.getLogger();

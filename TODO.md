@@ -11,10 +11,12 @@ All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest 
 - The blueprint can't end up in a Mechanical Crafter. With nothing pinned, Create's own clicks work as usual
 - Right-clicking the front of a crafter with a recipe pinned fills the connected crafters from the inventory, in the
   right places, and the crafters then make the recipe. Holding the button counts as one click
+- With a recipe pinned, filling replaces placing the held item by hand.
 - Filling also works with slot covers, in creative mode and on walls facing any direction
 - Problems are explained above the hotbar: missing items, no room, other items in the way, still working, nothing pinned
 - In a copy of the "Create - Beginner to Master" pack, with Sodium, shaders and JEI++: pinning and filling its own recipes,
   gold and diamond backpacks included. An upgraded backpack is the one you carried
+  (the first one in the inventory, if there are several)
   (10 checks, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
 - Crafting recipe: Create Crafting Blueprint + any sign
 - The mod loads on a dedicated server and the server starts (nobody has joined one yet)
@@ -33,6 +35,7 @@ All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest 
 
 ## Not covered by the automatic test
 - [ ] Playing on a dedicated server with two players (the friend must not see your recipe)
+- [ ] Using Create's wrench, slot cover or mechanical arm on a crafter while holding the blueprint with a recipe pinned
 - [ ] Other screen sizes and GUI scales, left-handed mode
 
 ## Version 2 ideas

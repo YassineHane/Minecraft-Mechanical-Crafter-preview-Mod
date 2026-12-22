@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="vizpasjuste"
 description='''
-Pin a Mechanical Crafter recipe in JEI and read it off a blueprint in your hand while you fill the crafters.
+Pin a Mechanical Crafter recipe in JEI and read it off a blueprint in your hand. Right-click the crafters with it to fill in the recipe from your inventory.
 '''
 
 [[dependencies.${mod_id}]]
