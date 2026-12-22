@@ -1,14 +1,21 @@
 # TODO
 
-Version 0.0.1 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
-All 20 checks of the automatic test pass (`gradlew runClientAutotest`).
+Version 0.1.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest runClientAutotestFill`).
 
 ## Confirmed in the test game
 - The pin button in JEI pins a recipe, replaces the previous one, and unpins when clicked again
 - Recipes over 5x5 can't be pinned; regular shaped recipes in the "Automated Shaped Crafting" tab can
 - The pin survives death, changing dimension and relogging
 - Holding right-click raises the board, releasing lowers it, with no slowdown and no damage blocking
-- The blueprint can't end up in a Mechanical Crafter (offhand or main hand); Create's own clicks still work
+- The blueprint can't end up in a Mechanical Crafter. With nothing pinned, Create's own clicks work as usual
+- Right-clicking the front of a crafter with a recipe pinned fills the connected crafters from the inventory, in the
+  right places, and the crafters then make the recipe. Holding the button counts as one click
+- Filling also works with slot covers, in creative mode and on walls facing any direction
+- Problems are explained above the hotbar: missing items, no room, other items in the way, still working, nothing pinned
+- In a copy of the "Create - Beginner to Master" pack, with Sodium, shaders and JEI++: pinning and filling its own recipes,
+  gold and diamond backpacks included. An upgraded backpack is the one you carried
+  (10 checks, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
 - Crafting recipe: Create Crafting Blueprint + any sign
 - The mod loads on a dedicated server and the server starts (nobody has joined one yet)
 
@@ -26,10 +33,8 @@ All 20 checks of the automatic test pass (`gradlew runClientAutotest`).
 
 ## Not covered by the automatic test
 - [ ] Playing on a dedicated server with two players (the friend must not see your recipe)
-- [ ] The real "Create - Beginner to Master" pack, with Sodium, Iris shaders and JEI++ (back up the save first)
-- [ ] Gold and diamond backpack recipes from the pack
 - [ ] Other screen sizes and GUI scales, left-handed mode
 
 ## Version 2 ideas
-- [ ] React to what is in the crafters: hide placed items, highlight wrong ones
+- [ ] React on the board to what is in the crafters: hide placed items, highlight wrong ones
 - [ ] Blueprints larger than 5x5 (waystones are 5x6, More Propulsion goes up to 9x9)

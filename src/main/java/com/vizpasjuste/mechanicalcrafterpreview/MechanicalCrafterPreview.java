@@ -9,6 +9,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -41,11 +42,16 @@ public class MechanicalCrafterPreview {
                     .sync((holder, to) -> holder == to, ResourceLocation.STREAM_CODEC)
                     .build());
 
+    /** Game time of the last click on a crafter with the blueprint. Not saved. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> LAST_CRAFTER_CLICK =
+            ATTACHMENTS.register("last_crafter_click", () -> AttachmentType.builder(() -> Long.MIN_VALUE / 2).build());
+
     public MechanicalCrafterPreview(IEventBus modBus) {
         ITEMS.register(modBus);
         ATTACHMENTS.register(modBus);
         modBus.addListener(MechanicalCrafterPreview::registerPayloads);
         modBus.addListener(MechanicalCrafterPreview::fillCreativeTabs);
+        NeoForge.EVENT_BUS.addListener(CrafterClick::onRightClickBlock);
     }
 
     public static ResourceLocation id(String path) {

@@ -30,6 +30,7 @@ public class BlueprintItem extends Item {
     /**
      * Mechanical Crafters accept any item that is right-clicked onto them, even from the offhand.
      * Stopping here, before the block gets the click, keeps the blueprint out of the crafter.
+     * {@link CrafterClick} has already handled the clicks that fill in the recipe.
      */
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
@@ -59,5 +60,6 @@ public class BlueprintItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.pin").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.raise").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.fill").withStyle(ChatFormatting.GRAY));
     }
 }

@@ -22,7 +22,10 @@ repositories {
     }
     exclusiveContent {
         forRepository { maven { url = 'https://maven.createmod.net' } }
-        filter { includeGroup 'com.simibubi.create' }
+        filter {
+            includeGroup "com.simibubi.create"
+            includeGroup "net.createmod.ponder"
+        }
     }
 }
 
@@ -69,6 +72,26 @@ neoForge {
             programArguments.addAll '--width', '1280', '--height', '720'
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
+        // The part of the test that fills the crafters. Can run at the same time as clientAutotest
+        clientAutotestFill {
+            client()
+            gameDirectory = project.file("run-devtest-fill")
+            systemProperty "devtest.part", "fill"
+            programArguments.addAll "--width", "1280", "--height", "720"
+            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
+        }
+        // Tests with the modpack: first copy its folders, without the Create and JEI jars, to run-pack
+        clientAutotestPack {
+            client()
+            gameDirectory = project.file("run-pack")
+            systemProperty "devtest.part", "pack"
+            // JEI++ puts one more button below the pin
+            systemProperty "devtest.buttonIndex", "2"
+            // Create: Numismatics only accepts this path as a URI
+            systemProperty "log4j2.configurationFile", project.layout.buildDirectory.file("moddev/clientAutotestPackLog4j2.xml").get().asFile.toURI().toString()
+            programArguments.addAll "--width", "1280", "--height", "720"
+            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
+        }
         server {
             server()
             gameDirectory = project.file('run-server')
@@ -84,6 +107,9 @@ neoForge {
 dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
+    // Part of the Create jar, but only visible to the compiler when listed here
+    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     localRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
 }

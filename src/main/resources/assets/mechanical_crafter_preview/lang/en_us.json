@@ -2,8 +2,16 @@
   "item.mechanical_crafter_preview.mechanical_crafter_blueprint": "Mechanical Crafter Blueprint",
   "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.pin": "Shows the Mechanical Crafter recipe you pinned in JEI",
   "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.raise": "Hold right-click to raise it",
+  "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.fill": "Right-click a Mechanical Crafter to fill in the recipe",
   "gui.mechanical_crafter_preview.pin": "Pin to Mechanical Crafter Blueprint",
   "gui.mechanical_crafter_preview.unpin": "Unpin from Mechanical Crafter Blueprint",
   "gui.mechanical_crafter_preview.too_large": "Too large for this blueprint (5x5 at most)",
-  "gui.mechanical_crafter_preview.title_with_count": "%s x%s"
+  "gui.mechanical_crafter_preview.title_with_count": "%s x%s",
+  "message.mechanical_crafter_preview.nothing_pinned": "Pin a Mechanical Crafter recipe in JEI first",
+  "message.mechanical_crafter_preview.missing": "Missing from your inventory: %s",
+  "message.mechanical_crafter_preview.missing_more": "Missing from your inventory: %s and %s more",
+  "message.mechanical_crafter_preview.no_room": "The recipe does not fit in these connected crafters",
+  "message.mechanical_crafter_preview.blocked": "Other items or slot covers are in the way",
+  "message.mechanical_crafter_preview.busy": "The crafters are still working",
+  "message.mechanical_crafter_preview.already_filled": "The recipe is already in the crafters"
 }
