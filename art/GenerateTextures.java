@@ -10,7 +10,8 @@ public class GenerateTextures {
     static final int LINE = 0xFFE6F8FF, LINE_CORNER = 0xFFBFD5FF;
     // Paper, darker than the rim so that white lines and items stand out
     static final int PAPER_A = 0xFF3E62C6, PAPER_B = 0xFF3A5CBC, PAPER_FOLD = 0xFF5377D6;
-    static final int GRID = 0xFFF2F8FF;
+    // Title block and grid on the front
+    static final int TITLE_FILL = 0xFF2E50AC, GRID_FILL = 0xFF3557B4, GRID_LINE = 0xFF5E82E0, GRID_BORDER = 0xFFA9C4FF;
 
     public static void main(String[] args) throws Exception {
         board(true, "item/blueprint_board.png");
@@ -19,7 +20,7 @@ public class GenerateTextures {
         pin();
     }
 
-    /** Chunky 32x32 pixel art at 8x size; the front adds a fine 5x5 grid on top. */
+    /** Chunky 32x32 pixel art at 8x size; the front adds a title block and a fine 5x5 grid on top. */
     static void board(boolean front, String name) throws Exception {
         int cells = 32, px = 8, size = cells * px;
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -28,16 +29,40 @@ public class GenerateTextures {
                 img.setRGB(x, y, frame(x / px, y / px, cells));
         if (front) {
             // Keep in sync with the constants in BlueprintRenderer
-            int left = 33, top = 46, cell = 38, line = 2;
-            for (int i = 0; i <= 5; i++) {
-                fill(img, left + i * cell - line / 2, top - line / 2, line, 5 * cell + line, GRID);
-                fill(img, left - line / 2, top + i * cell - line / 2, 5 * cell + line, line, GRID);
-            }
+            titleBlock(img, 24, 22, 208, 28);
+            grid(img, 45, 60, 33);
         }
         save(img, name);
     }
 
-    static int frame(int x, int y, int n) {
+/** A square for the result's icon, then room for its name. */
+static void titleBlock(BufferedImage img, int x, int y, int w, int h) {
+    fill(img, x, y, w, h, LINE);
+    fill(img, x + 2, y + 2, h - 2, h - 4, TITLE_FILL);
+    fill(img, x + h + 2, y + 2, w - h - 4, h - 4, TITLE_FILL);
+}
+
+/** Quiet inner lines, a clearer border and bright corners. */
+static void grid(BufferedImage img, int left, int top, int cell) {
+    int size = 5 * cell, corner = 14;
+    fill(img, left - 4, top - 4, corner, corner, LINE);
+    fill(img, left + size + 4 - corner, top - 4, corner, corner, LINE);
+    fill(img, left - 4, top + size + 4 - corner, corner, corner, LINE);
+    fill(img, left + size + 4 - corner, top + size + 4 - corner, corner, corner, LINE);
+    // The border, between the corners
+    int start = corner - 4, length = size - 2 * start;
+    fill(img, left + start, top - 2, length, 2, GRID_BORDER);
+    fill(img, left + start, top + size, length, 2, GRID_BORDER);
+    fill(img, left - 2, top + start, 2, length, GRID_BORDER);
+    fill(img, left + size, top + start, 2, length, GRID_BORDER);
+    fill(img, left, top, size, size, GRID_FILL);
+    for (int i = 1; i < 5; i++) {
+        fill(img, left + i * cell - 1, top, 2, size, GRID_LINE);
+        fill(img, left, top + i * cell - 1, size, 2, GRID_LINE);
+    }
+}
+
+static int frame(int x, int y, int n) {
         int last = n - 1;
         boolean left = x == 0, top = y == 0, right = x == last, bottom = y == last;
         if (left || top || right || bottom) {

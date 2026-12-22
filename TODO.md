@@ -1,6 +1,6 @@
 # TODO
 
-Version 0.2.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+Version 0.2.1 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
 All 52 checks of the automatic test pass
 (`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang`).
 
@@ -26,7 +26,7 @@ All 52 checks of the automatic test pass
 - The mod loads on a dedicated server and the server starts (nobody has joined one yet)
 
 ## Confirmed by looking at the test screenshots (1280x720, GUI scale 2)
-- The recipe name and items are drawn correctly on the board, by day and at night, in either hand
+- The result's icon, the recipe name and the items are drawn correctly on the board, by day and at night, in either hand
 - Long names are cut off but always keep the item count
 - "Any planks" slots show what you carry, otherwise cycle
 - Smaller recipes are centred

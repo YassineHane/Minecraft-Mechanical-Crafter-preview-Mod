@@ -29,7 +29,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 /**
- * Draws the blueprint in first person and on walls: the board model, then the pinned recipe's name and items on top.
+ * Draws the blueprint in first person and on walls: the board model, then the pinned recipe's result, name and items on top.
  * Every other view (inventory, dropped, other players) uses the plain item model.
  */
 class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
@@ -38,16 +38,19 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
 
     // Layout of textures/item/blueprint_board.png, in pixels. Keep in sync with art/GenerateTextures.java.
     private static final float TEXTURE = 256;
-    private static final float GRID_LEFT = 33;
-    private static final float GRID_TOP = 46;
-    private static final float CELL = 38;
-    private static final float TITLE_CENTER_Y = 31;
-    private static final int TITLE_MAX_WIDTH = 190;
+    private static final float GRID_LEFT = 45;
+    private static final float GRID_TOP = 60;
+    private static final float CELL = 33;
+    private static final float RESULT_CENTER_X = 39;
+    private static final float TITLE_CENTER_X = 142;
+    private static final float TITLE_CENTER_Y = 36;
+    private static final int TITLE_MAX_WIDTH = 166;
     private static final float TITLE_MAX_SCALE = 2;
 
     /** Front face of the board model. */
     private static final float FRONT = 8.5F / 16;
-    private static final float ICON_SIZE = 32 / TEXTURE;
+    private static final float ICON_SIZE = 29;
+    private static final float RESULT_SIZE = 23;
     /** Icons are flattened like in an inventory, with just enough depth left to sort their own faces. */
     private static final float ICON_DEPTH = 1 / 256F;
     /** Keeps the drawing readable at night. */
@@ -111,11 +114,12 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
             title = withCount(Component.literal(start.getString() + dots), result.getCount());
         }
         FormattedCharSequence line = Language.getInstance().getVisualOrder(title);
-        float width = font.width(line);
+        // Without the empty column after the last letter.
+        float width = font.width(line) - 1;
         float scale = Math.min(TITLE_MAX_WIDTH / width, TITLE_MAX_SCALE) / TEXTURE;
 
         poseStack.pushPose();
-        poseStack.translate(0.5F, 1 - TITLE_CENTER_Y / TEXTURE, FRONT + 0.002F);
+        poseStack.translate(TITLE_CENTER_X / TEXTURE, 1 - TITLE_CENTER_Y / TEXTURE, FRONT + 0.002F);
         poseStack.scale(scale, -scale, scale);
         // Letters are 7 pixels tall without their tails.
         font.drawInBatch(line, -width / 2, -3.5F, 0xFFFFFFFF, false, poseStack.last().pose(), buffer,
@@ -131,26 +135,34 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void drawItems(ItemRenderer itemRenderer, LocalPlayer player, CrafterGrid grid, PoseStack poseStack,
             MultiBufferSource buffer, int light, int overlay) {
+        drawItem(itemRenderer, player, grid.result(), RESULT_CENTER_X, TITLE_CENTER_Y, RESULT_SIZE, poseStack, buffer,
+                light, overlay);
         for (int i = 0; i < grid.slots().size(); i++) {
             ItemStack shown = IngredientDisplay.choose(grid.slots().get(i), player);
-            if (shown.isEmpty()) {
-                continue;
+            if (!shown.isEmpty()) {
+                float x = GRID_LEFT + (i % CrafterGrid.SIZE + 0.5F) * CELL;
+                float y = GRID_TOP + (i / CrafterGrid.SIZE + 0.5F) * CELL;
+                drawItem(itemRenderer, player, shown, x, y, ICON_SIZE, poseStack, buffer, light, overlay);
             }
-            float x = (GRID_LEFT + (i % CrafterGrid.SIZE + 0.5F) * CELL) / TEXTURE;
-            float y = 1 - (GRID_TOP + (i / CrafterGrid.SIZE + 0.5F) * CELL) / TEXTURE;
-            BakedModel model = itemRenderer.getModel(shown, player.level(), player, 0);
-
-            // Light the icon from above like in an inventory, whichever way the board is facing.
-            Matrix3f normal = new Matrix3f();
-            if (!model.usesBlockLight()) {
-                normal.rotate(Axis.XP.rotationDegrees(-60));
-            }
-            poseStack.pushPose();
-            poseStack.translate(x, y, FRONT + 0.004F);
-            poseStack.scale(ICON_SIZE, ICON_SIZE, ICON_SIZE * ICON_DEPTH);
-            poseStack.last().normal().set(normal);
-            itemRenderer.render(shown, ItemDisplayContext.GUI, false, poseStack, buffer, light, overlay, model);
-            poseStack.popPose();
         }
+    }
+
+    /** Position of the item's center and its size are in pixels of the board texture. */
+    private static void drawItem(ItemRenderer itemRenderer, LocalPlayer player, ItemStack stack, float x, float y,
+            float size, PoseStack poseStack, MultiBufferSource buffer, int light, int overlay) {
+        BakedModel model = itemRenderer.getModel(stack, player.level(), player, 0);
+
+        // Light the icon from above like in an inventory, whichever way the board is facing.
+        Matrix3f normal = new Matrix3f();
+        if (!model.usesBlockLight()) {
+            normal.rotate(Axis.XP.rotationDegrees(-60));
+        }
+        float scale = size / TEXTURE;
+        poseStack.pushPose();
+        poseStack.translate(x / TEXTURE, 1 - y / TEXTURE, FRONT + 0.004F);
+        poseStack.scale(scale, scale, scale * ICON_DEPTH);
+        poseStack.last().normal().set(normal);
+        itemRenderer.render(stack, ItemDisplayContext.GUI, false, poseStack, buffer, light, overlay, model);
+        poseStack.popPose();
     }
 }
