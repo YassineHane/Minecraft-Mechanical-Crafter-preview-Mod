@@ -1,7 +1,8 @@
 # TODO
 
-Version 0.1.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
-All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest runClientAutotestFill`).
+Version 0.2.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+All 52 checks of the automatic test pass
+(`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang`).
 
 ## Confirmed in the test game
 - The pin button in JEI pins a recipe, replaces the previous one, and unpins when clicked again
@@ -18,6 +19,9 @@ All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest 
   gold and diamond backpacks included. An upgraded backpack is the one you carried
   (the first one in the inventory, if there are several)
   (10 checks, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
+- Sneak + right-click hangs the blueprint on a wall facing any direction, from either hand, but not on a crafter.
+  Right-click takes it back into the hand, else the inventory, else it drops. It falls off when the wall is gone,
+  keeps its custom name and is still there after relogging
 - Crafting recipe: Create Crafting Blueprint + any sign
 - The mod loads on a dedicated server and the server starts (nobody has joined one yet)
 
@@ -26,6 +30,7 @@ All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest 
 - Long names are cut off but always keep the item count
 - "Any planks" slots show what you carry, otherwise cycle
 - Smaller recipes are centred
+- On a wall the board looks the same as in the hand, by day and at night, and is blank with nothing pinned
 - The button for recipes over 5x5 is greyed out with a tooltip
 - The item looks right in the inventory, dropped and in an item frame
 - The resting position is fine as it is: the outer edge is off screen, and raising the board shows everything
@@ -34,7 +39,8 @@ All 38 checks of the automatic test pass (`gradlew --parallel runClientAutotest 
 - [ ] Tilt the board up in third person. It is held flat like a tray, so from the front it is seen edge-on (fine for now)
 
 ## Not covered by the automatic test
-- [ ] Playing on a dedicated server with two players (the friend must not see your recipe)
+- [ ] Playing on a dedicated server with two players (the friend must not see your recipe,
+  and each must see their own on a blueprint on the wall)
 - [ ] Using Create's wrench, slot cover or mechanical arm on a crafter while holding the blueprint with a recipe pinned
 - [ ] Other screen sizes and GUI scales, left-handed mode
 

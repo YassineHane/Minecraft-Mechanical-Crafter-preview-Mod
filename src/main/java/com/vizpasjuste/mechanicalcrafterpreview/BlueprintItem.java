@@ -3,6 +3,8 @@ package com.vizpasjuste.mechanicalcrafterpreview;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -17,8 +19,12 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gameevent.GameEvent;
 
-/** Shows the holder's pinned recipe. Holding right-click raises it, like a shield (but it blocks nothing). */
+/**
+ * Shows the holder's pinned recipe. Holding right-click raises it, like a shield (but it blocks nothing).
+ * Sneaking and right-clicking a wall hangs it there, see {@link HangingBlueprint}.
+ */
 public class BlueprintItem extends Item {
     private static final ResourceLocation MECHANICAL_CRAFTER =
             ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafter");
@@ -37,6 +43,31 @@ public class BlueprintItem extends Item {
         ResourceLocation block = BuiltInRegistries.BLOCK.getKey(
                 context.getLevel().getBlockState(context.getClickedPos()).getBlock());
         return block.equals(MECHANICAL_CRAFTER) ? InteractionResult.FAIL : InteractionResult.PASS;
+    }
+
+    /** Only while sneaking, because a plain right-click near a wall is for raising the board. */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        Level level = context.getLevel();
+        Direction face = context.getClickedFace();
+        BlockPos pos = context.getClickedPos().relative(face);
+        ItemStack stack = context.getItemInHand();
+        if (player == null || !player.isSecondaryUseActive() || face.getAxis().isVertical()
+                || !player.mayUseItemAt(pos, face, stack)) {
+            return InteractionResult.PASS;
+        }
+        HangingBlueprint hanging = new HangingBlueprint(level, pos, face, stack.copyWithCount(1));
+        if (!hanging.survives()) {
+            return InteractionResult.FAIL;
+        }
+        if (!level.isClientSide) {
+            hanging.playPlacementSound();
+            level.gameEvent(player, GameEvent.ENTITY_PLACE, hanging.position());
+            level.addFreshEntity(hanging);
+        }
+        stack.shrink(1);
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
@@ -61,5 +92,6 @@ public class BlueprintItem extends Item {
         tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.pin").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.raise").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.fill").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.hang").withStyle(ChatFormatting.GRAY));
     }
 }

@@ -3,6 +3,8 @@
   "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.pin": "Shows the Mechanical Crafter recipe you pinned in JEI",
   "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.raise": "Hold right-click to raise it",
   "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.fill": "Right-click a Mechanical Crafter to fill in the recipe",
+  "item.mechanical_crafter_preview.mechanical_crafter_blueprint.tooltip.hang": "Sneak and right-click a wall to hang it up",
+  "entity.mechanical_crafter_preview.hanging_blueprint": "Mechanical Crafter Blueprint",
   "gui.mechanical_crafter_preview.pin": "Pin to Mechanical Crafter Blueprint",
   "gui.mechanical_crafter_preview.unpin": "Unpin from Mechanical Crafter Blueprint",
   "gui.mechanical_crafter_preview.too_large": "Too large for this blueprint (5x5 at most)",

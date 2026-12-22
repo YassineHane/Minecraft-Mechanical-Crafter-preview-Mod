@@ -8,6 +8,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -21,6 +22,7 @@ public class ClientSetup {
     public ClientSetup(IEventBus modBus) {
         modBus.addListener(ClientSetup::registerExtensions);
         modBus.addListener(ClientSetup::registerModels);
+        modBus.addListener(ClientSetup::registerRenderers);
         NeoForge.EVENT_BUS.addListener(ClientSetup::onClientTick);
         NeoForge.EVENT_BUS.addListener(ClientSetup::onMovementInput);
     }
@@ -31,6 +33,10 @@ public class ClientSetup {
 
     private static void registerModels(ModelEvent.RegisterAdditional event) {
         event.register(BlueprintRenderer.BOARD_MODEL);
+    }
+
+    private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(MechanicalCrafterPreview.HANGING_BLUEPRINT.get(), HangingBlueprintRenderer::new);
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {

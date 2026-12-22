@@ -29,7 +29,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 /**
- * Draws the blueprint in first person: the board model, then the pinned recipe's name and items on top.
+ * Draws the blueprint in first person and on walls: the board model, then the pinned recipe's name and items on top.
  * Every other view (inventory, dropped, other players) uses the plain item model.
  */
 class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {

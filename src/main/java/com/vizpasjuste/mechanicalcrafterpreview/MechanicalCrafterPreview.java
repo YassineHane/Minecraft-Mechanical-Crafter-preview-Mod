@@ -2,7 +2,10 @@ package com.vizpasjuste.mechanicalcrafterpreview;
 
 import java.util.Optional;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -22,11 +25,23 @@ public class MechanicalCrafterPreview {
     public static final String MOD_ID = "mechanical_crafter_preview";
 
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    private static final DeferredRegister<EntityType<?>> ENTITIES =
+            DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MOD_ID);
 
     public static final DeferredItem<BlueprintItem> BLUEPRINT =
             ITEMS.registerItem("mechanical_crafter_blueprint", BlueprintItem::new, new Item.Properties().stacksTo(1));
+
+    /** Same settings as vanilla's painting. */
+    public static final DeferredHolder<EntityType<?>, EntityType<HangingBlueprint>> HANGING_BLUEPRINT =
+            ENTITIES.register("hanging_blueprint", () -> EntityType.Builder
+                    .<HangingBlueprint>of(HangingBlueprint::new, MobCategory.MISC)
+                    .sized(0.5F, 0.5F)
+                    .eyeHeight(0)
+                    .clientTrackingRange(10)
+                    .updateInterval(Integer.MAX_VALUE)
+                    .build("hanging_blueprint"));
 
     /**
      * Id of the recipe a player has pinned. Absent when nothing is pinned. Saved with the player,
@@ -48,6 +63,7 @@ public class MechanicalCrafterPreview {
 
     public MechanicalCrafterPreview(IEventBus modBus) {
         ITEMS.register(modBus);
+        ENTITIES.register(modBus);
         ATTACHMENTS.register(modBus);
         modBus.addListener(MechanicalCrafterPreview::registerPayloads);
         modBus.addListener(MechanicalCrafterPreview::fillCreativeTabs);

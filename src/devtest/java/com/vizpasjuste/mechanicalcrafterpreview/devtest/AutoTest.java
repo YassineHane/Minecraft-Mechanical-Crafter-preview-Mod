@@ -44,7 +44,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 
 /**
  * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the clientAutotest runs in
- * build.gradle, which each play one part: main, fill (filling crafters) or pack (inside a copy of the modpack).
+ * build.gradle, which each play one part: main, fill (filling crafters), hang (on walls) or pack (inside a copy of the modpack).
  */
 @Mod(value = "mechanical_crafter_preview_devtest", dist = Dist.CLIENT)
 public class AutoTest {
@@ -118,6 +118,15 @@ public class AutoTest {
                     new TitleScreen());
         });
         waitForWorld();
+        // The new world is made over the previous run's folder, and entities from that run can still be in it
+        String leftOver = fromServer(player -> {
+            List<String> found = new java.util.ArrayList<>();
+            player.serverLevel().getAllEntities().forEach(entity -> found.add(entity.toString()));
+            return found.toString();
+        });
+        LOG.info("AUTOTEST left over from the previous run: {}", leftOver);
+        command("kill @e[type=!player]");
+        command("kill @e[type=item]");
         String part = System.getProperty("devtest.part", "main");
         if (!part.equals("main")) {
             command("gamerule doDaylightCycle false");
@@ -125,6 +134,8 @@ public class AutoTest {
             command("fill -2 -60 0 2 -56 0 create:mechanical_crafter[facing=south]");
             if (part.equals("pack")) {
                 packRecipes();
+            } else if (part.equals("hang")) {
+                hangOnWall();
             } else {
                 fillCrafters();
             }
@@ -270,13 +281,7 @@ public class AutoTest {
         check("pin survives changing dimension", CRUSHING_WHEEL.equals(pinned()));
         command("execute in minecraft:overworld run tp @s 0.5 -60 5.5 180 0");
         sleep(3000);
-        client(() -> {
-            mc.level.disconnect();
-            mc.disconnect(new TitleScreen());
-        });
-        sleep(3000);
-        client(() -> mc.createWorldOpenFlows().openWorld(WORLD, () -> {}));
-        waitForWorld();
+        relog();
         check("pin survives relogging", CRUSHING_WHEEL.equals(pinned()));
 
         pin("create:mechanical_crafting", CRUSHING_WHEEL, null);
@@ -295,6 +300,129 @@ public class AutoTest {
     }
 
     // --- actions
+
+    /** Hanging the blueprint on a wall and taking it back. */
+    private void hangOnWall() {
+        setPinned("mechanical_crafter_preview_devtest:generator");
+        command("fill 18 -60 0 22 -56 0 minecraft:stone");
+        ItemStack named = blueprint();
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Marked"));
+        carry(named, ItemStack.EMPTY);
+        stand(20.5, 3.0);
+        sleep(500);
+        raise(true);
+        check("hang: plain right-click at a wall still raises the board",
+                hung() == 0 && fromClient(() -> mc.player.isUsingItem()));
+        raise(false);
+
+        // Holding the button must not take it down again
+        client(() -> mc.options.keyShift.setDown(true));
+        sleep(300);
+        client(() -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        raise(true);
+        sleep(800);
+        check("hang: sneak and right-click hangs it", hung() == 1 && !carriesBlueprint());
+        raise(false);
+        client(() -> mc.options.keyShift.setDown(false));
+        sleep(500);
+        shot("25_hung");
+        click();
+        check("hang: right-click takes it back into the hand, name included", hung() == 0
+                && fromServer(player -> player.getMainHandItem().getHoverName().getString().equals("Marked")));
+
+        // Hand full, then no space at all
+        sneakClick();
+        carry(new ItemStack(Items.IRON_PICKAXE), ItemStack.EMPTY);
+        click();
+        check("hang: goes to the inventory when the hand is full", hung() == 0 && carriesBlueprint());
+        carry(ItemStack.EMPTY, blueprint());
+        sneakClick();
+        check("hang: works from the offhand", hung() == 1 && !carriesBlueprint());
+        server(player -> {
+            for (int i = 0; i < 36; i++) {
+                player.getInventory().setItem(i, new ItemStack(Items.IRON_PICKAXE));
+            }
+        });
+        sleep(300);
+        click();
+        check("hang: dropped when there is no space (" + hung() + " hung, " + (carriesBlueprint() ? "" : "not ")
+                + "carried, dropped: " + fromServer(player -> player.serverLevel().getEntities(
+                        net.minecraft.world.entity.EntityType.ITEM, entity -> true).toString()) + ")",
+                hung() == 0 && !carriesBlueprint() && blueprintLyingAround());
+        command("kill @e[type=item]");
+
+        carry(blueprint(), ItemStack.EMPTY);
+        sneakClick();
+        check("hang: on the wall before it is removed", hung() == 1);
+        command("setblock 20 -59 0 minecraft:air");
+        sleep(6000);
+        check("hang: falls off when the wall is gone", hung() == 0 && (blueprintLyingAround() || carriesBlueprint()));
+        command("setblock 20 -59 0 minecraft:stone");
+        command("kill @e[type=item]");
+
+        carry(blueprint(), ItemStack.EMPTY);
+        stand(0.5, 3.0);
+        sleep(500);
+        sneakClick();
+        check("hang: not on a crafter", hung() == 0 && carriesBlueprint() && crafterItem().isEmpty());
+
+        command("fill 28 -60 -2 32 -56 2 minecraft:stone");
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            carry(blueprint(), ItemStack.EMPTY);
+            command("tp @s " + (30.5 + 4.5 * facing.getStepX()) + " -60 " + (0.5 + 4.5 * facing.getStepZ()) + " "
+                    + facing.getOpposite().toYRot() + " 0");
+            sleep(500);
+            sneakClick();
+            check("hang: on a wall facing " + facing, hung() == 1);
+            shot("26_hung_" + facing);
+            click();
+        }
+
+        carry(blueprint(), ItemStack.EMPTY);
+        command("time set midnight");
+        stand(20.5, 3.0);
+        sleep(500);
+        sneakClick();
+        sleep(1000);
+        shot("27_hung_night");
+        setPinned(null);
+        shot("28_hung_nothing_pinned");
+        relog();
+        check("hang: still on the wall after relogging", hung() == 1);
+    }
+
+    private void relog() {
+        client(() -> {
+            mc.level.disconnect();
+            mc.disconnect(new TitleScreen());
+        });
+        sleep(3000);
+        client(() -> mc.createWorldOpenFlows().openWorld(WORLD, () -> {}));
+        waitForWorld();
+    }
+
+    private void sneakClick() {
+        client(() -> mc.options.keyShift.setDown(true));
+        sleep(300);
+        click();
+        client(() -> mc.options.keyShift.setDown(false));
+        sleep(300);
+    }
+
+    private int hung() {
+        return fromServer(player -> player.serverLevel().getEntities(
+                MechanicalCrafterPreview.HANGING_BLUEPRINT.get(), entity -> true).size());
+    }
+
+    private boolean carriesBlueprint() {
+        return fromServer(player -> player.getInventory().contains(AutoTest::isBlueprint));
+    }
+
+    private boolean blueprintLyingAround() {
+        return fromServer(player -> player.serverLevel().getEntities(net.minecraft.world.entity.EntityType.ITEM,
+                entity -> isBlueprint(entity.getItem())).size() == 1);
+    }
 
     /** A 5x5 wall that is connected like in a real base: down every column, then along the bottom row. */
     private void fillCrafters() {
