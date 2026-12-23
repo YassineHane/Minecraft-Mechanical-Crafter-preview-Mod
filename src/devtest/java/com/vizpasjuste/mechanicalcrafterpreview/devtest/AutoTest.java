@@ -16,6 +16,7 @@ import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
 import com.vizpasjuste.mechanicalcrafterpreview.PinnedRecipe;
+import com.vizpasjuste.mechanicalcrafterpreview.client.PinSupport;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -54,6 +55,7 @@ import net.minecraftforge.items.IItemHandler;
  * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the runs in build.gradle.
  * The normal test plays recipes, pin, board, walls, hang and persistence in one world, or only the part that is asked for.
  * The part backpacks has its own run, with Sophisticated Backpacks.
+ * So has the part viewers, for all combinations of recipe viewers.
  *
  * To keep it short: wait for ticks or for a condition instead of a fixed time, and let one scene check several things.
  */
@@ -205,6 +207,7 @@ public class AutoTest {
             case "walls" -> walls();
             case "hang" -> hang();
             case "persistence" -> persistence();
+            case "viewers" -> viewers();
             case "backpacks" -> backpacks();
             default -> throw new IllegalArgumentException("No such part: " + part);
         }
@@ -278,6 +281,54 @@ public class AutoTest {
                 message().contains("recipe in " + viewer.name() + " first"));
         String tooltip = fromClient(() -> blueprint().getTooltipLines(mc.player, net.minecraft.world.item.TooltipFlag.NORMAL).get(1).getString());
         check("pin: the item says to pin in " + viewer.name() + " (" + tooltip + ")", tooltip.endsWith("in " + viewer.name()));
+    }
+
+    /** What the blueprint says with the recipe viewers of this game, which may not be able to pin anything. */
+    private void viewers() {
+        String installed = System.getProperty("devtest.viewers");
+        PinSupport expected = switch (installed) {
+            case "none" -> PinSupport.NO_VIEWER;
+            case "emi" -> PinSupport.EMI_ALONE;
+            case "oldjei" -> PinSupport.OLD_JEI;
+            default -> PinSupport.READY;
+        };
+        setPinned(null);
+        check("viewers: " + installed + " is " + expected, fromClient(() -> PinSupport.current() == expected));
+        for (boolean shift : new boolean[] {false, true}) {
+            var lines = fromClient(() -> PinSupport.tooltip(shift));
+            boolean red = lines.get(0).getStyle().getColor() != null
+                    && lines.get(0).getStyle().getColor().getValue() == net.minecraft.ChatFormatting.RED.getColor();
+            String text = String.join(" | ", lines.stream().map(line -> line.getString()).toList());
+            check("viewers: tooltip, shift " + shift + " (" + text + ")", red == (expected != PinSupport.READY)
+                    && text.contains("TMRV") == (expected == PinSupport.NO_VIEWER || expected == PinSupport.EMI_ALONE
+                            || shift && red) && !text.contains("mechanical_crafter_preview"));
+            client(() -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+                @Override
+                public boolean isPauseScreen() {
+                    return false;
+                }
+
+                @Override
+                public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+                    graphics.renderComponentTooltip(font, lines, 60, 60);
+                }
+            }));
+            ticks(3);
+            shot("50_" + installed + (shift ? "_tooltip_shift" : "_tooltip"));
+            closeScreens();
+        }
+        stand(0.5, 3.0);
+        carry(blueprint(), blueprint(BlueprintSize.THREE));
+        click();
+        check("viewers: clicking a crafter (" + message() + ")", message().equals(fromClient(() -> PinSupport.message().getString()))
+                && message().contains(expected == PinSupport.READY ? "recipe in " + viewer.name() : "to pin recipes"));
+        stand(0.5, 5.5);
+        raise(true);
+        shot("51_" + installed + "_board");
+        raise(false);
+        if (expected == PinSupport.READY) {
+            pin();
+        }
     }
 
     /** What the board looks like, and clicks that must be left to Create. */

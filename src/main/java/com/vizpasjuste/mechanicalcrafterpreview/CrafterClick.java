@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import com.google.common.collect.MapMaker;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
+import com.vizpasjuste.mechanicalcrafterpreview.client.PinSupport;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -79,7 +80,7 @@ final class CrafterClick {
         if (level.isClientSide) {
             // Only the player's own game knows which recipe viewer it has
             if (recipe.isEmpty()) {
-                message = CrafterFiller.message("nothing_pinned", MechanicalCrafterPreview.recipeViewerName());
+                message = Optional.of(PinSupport.message());
             }
         } else if (recipe.isPresent()) {
             message = fill(player, crafter, front, recipe.get(), size.get());

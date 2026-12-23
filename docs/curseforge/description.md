@@ -34,10 +34,13 @@ These upgrades can't be made in Mechanical Crafters.
 ## Requirements
 
 - One of these:
-  - Minecraft 1.21.1 with NeoForge 21.1.219 or newer, and Just Enough Items (JEI) 19.27 or newer
-  - Minecraft 1.20.1 with Forge 47.1.3 or newer, and Just Enough Items (JEI) 15.40 or newer
+  - Minecraft 1.21.1 with NeoForge 21.1.219 or newer
+  - Minecraft 1.20.1 with Forge 47.1.3 or newer
 - Create 6.0 or newer
-- Optional: EMI 1.1.12 or newer. Keep JEI installed too, because EMI gets Create's recipes from it.
+- One of these, to pin recipes:
+  - Just Enough Items (JEI): 19.27 or newer for Minecraft 1.21.1, 15.40 or newer for Minecraft 1.20.1
+  - EMI with TooManyRecipeViewers (TMRV)
+- EMI next to JEI works too. EMI by itself does not show Create's recipes.
 - Optional: Sophisticated Backpacks
 
 To play on a server, install the mod on both the server and every player's game.

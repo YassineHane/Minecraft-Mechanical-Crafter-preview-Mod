@@ -51,8 +51,13 @@ public final class RecipePin {
      * @param recipe   the game's recipe behind what the viewer shows, or anything else if there is none
      */
     public static Optional<RecipePin> of(ResourceLocation category, @Nullable Object recipe) {
-        return CRAFTER_CATEGORIES.contains(category) && recipe instanceof Recipe<?> found
+        return isCrafterCategory(category) && recipe instanceof Recipe<?> found
                 && CrafterGrid.hasLayout(found) ? Optional.of(new RecipePin(found)) : Optional.empty();
+    }
+
+    /** Whether Mechanical Crafters make the recipes in that tab. */
+    public static boolean isCrafterCategory(ResourceLocation id) {
+        return CRAFTER_CATEGORIES.contains(id);
     }
 
     /** False when the recipe is too large for every blueprint. The button is greyed out then. */

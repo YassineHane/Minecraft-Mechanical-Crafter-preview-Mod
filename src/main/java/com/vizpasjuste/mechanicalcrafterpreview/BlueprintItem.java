@@ -7,8 +7,8 @@ import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 
 import com.vizpasjuste.mechanicalcrafterpreview.client.BlueprintExtensions;
+import com.vizpasjuste.mechanicalcrafterpreview.client.PinSupport;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,7 +25,9 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 /**
  * Shows the holder's pinned recipe. Holding right-click raises it, like a shield (but it blocks nothing).
@@ -103,11 +105,9 @@ public class BlueprintItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        for (String line : List.of("pin", "raise", "fill", "hang")) {
-            // Only the first line names the recipe viewer
-            tooltip.add(Component.translatable("tooltip." + MechanicalCrafterPreview.MOD_ID + "." + line,
-                    MechanicalCrafterPreview.recipeViewerName())
-                    .withStyle(ChatFormatting.GRAY));
+        // A server doesn't know which recipe viewer the player has
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            tooltip.addAll(PinSupport.tooltip());
         }
     }
 

@@ -27,9 +27,16 @@ class EmiViewer implements RecipeViewer {
     public void show(ResourceLocation category, ResourceLocation recipe) {
         EmiRecipe found = EmiApi.getRecipeManager().getRecipes().stream()
                 .filter(r -> r.getCategory().getId().equals(category))
-                .filter(r -> r.getBackingRecipe() != null && r.getBackingRecipe().getId().equals(recipe))
+                .filter(r -> isRecipe(r, recipe))
                 .findFirst().orElseThrow(() -> new IllegalStateException("EMI does not list " + recipe + " in " + category));
         EmiApi.displayRecipe(found);
+    }
+
+    /** By the id that EMI has, or the one that TooManyRecipeViewers makes of it. */
+    private static boolean isRecipe(EmiRecipe shown, ResourceLocation recipe) {
+        String renamed = "toomanyrecipeviewers:/" + recipe.getNamespace() + "/" + recipe.getPath();
+        return shown.getBackingRecipe() != null ? shown.getBackingRecipe().getId().equals(recipe)
+                : shown.getId() != null && shown.getId().toString().equals(renamed);
     }
 
     @Override

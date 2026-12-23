@@ -4,8 +4,13 @@
 
 The mod is now also available for Minecraft 1.20.1 with Forge. It does everything the version for Minecraft 1.21.1 does.
 
-- It needs Create 6.0 or newer and JEI 15.40 or newer. If your modpack has an older JEI, update it first.
-- EMI and Sophisticated Backpacks are optional, as before.
+- It needs Create 6.0 or newer. Sophisticated Backpacks is optional, as before.
+- To pin recipes, use JEI 15.40 or newer, or EMI with TooManyRecipeViewers (TMRV).
+
+**JEI is no longer required**
+
+- You can now use EMI with TooManyRecipeViewers (TMRV) instead of JEI. EMI next to JEI still works too.
+- If you have no recipe viewer that can pin recipes, the blueprint tells you what to install.
 
 ## 0.6.0
 

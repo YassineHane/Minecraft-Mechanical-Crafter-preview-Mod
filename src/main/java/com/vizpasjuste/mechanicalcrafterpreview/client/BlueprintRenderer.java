@@ -1,5 +1,6 @@
 package com.vizpasjuste.mechanicalcrafterpreview.client;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.jetbrains.annotations.Nullable;
@@ -25,6 +26,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -61,6 +63,7 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
     private static final float ICON_SIZE = 29 / 33F;
     /** Part of the grid's width that text in it takes up. */
     private static final float NOTE_WIDTH = 0.9F;
+    private static final float NOTE_LINE_HEIGHT = 11;
     private static final float RESULT_SIZE = 23;
     /** Icons are flattened like in an inventory, with just enough depth left to sort their own faces. */
     private static final float ICON_DEPTH = 1 / 256F;
@@ -103,6 +106,7 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
         // Empty when the recipe changed since it was pinned and fits on no blueprint any more
         Optional<BlueprintSize> needed = recipe == null ? Optional.empty() : BlueprintSize.smallestFor(recipe);
         if (needed.isEmpty()) {
+            drawNote(minecraft.font, PinSupport.note(), size, layout, poseStack, buffer, light);
             return;
         }
         ItemStack result = recipe.getResultItem(player.level().registryAccess());
@@ -111,7 +115,9 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
                 buffer, light, packedOverlay);
         gridOf(recipe, size, player).ifPresentOrElse(
                 grid -> drawItems(minecraft.getItemRenderer(), player, grid, layout, poseStack, buffer, light, packedOverlay),
-                () -> drawTooSmall(minecraft.font, needed.get(), size, layout, poseStack, buffer, light));
+                () -> drawNote(minecraft.font,
+                        Component.translatable("gui." + MechanicalCrafterPreview.MOD_ID + ".needs_size", needed.get().label()),
+                        size, layout, poseStack, buffer, light));
     }
 
     /** Null when nothing is pinned, or when the pinned recipe no longer exists (changed mods or scripts). */
@@ -148,13 +154,18 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
         drawText(font, title, TITLE_CENTER_X, layout.titleCenterY, TITLE_MAX_WIDTH, poseStack, buffer, light);
     }
 
-    /** In the middle of the empty grid. */
-    private static void drawTooSmall(Font font, BlueprintSize needed, BlueprintSize size, Layout layout,
-            PoseStack poseStack, MultiBufferSource buffer, int light) {
+    /** In the middle of the empty grid. All lines are as large as the longest one allows. */
+    private static void drawNote(Font font, Component note, BlueprintSize size, Layout layout, PoseStack poseStack,
+            MultiBufferSource buffer, int light) {
         float gridWidth = size.cells * layout.cell;
-        drawText(font, Component.translatable("gui." + MechanicalCrafterPreview.MOD_ID + ".needs_size", needed.label()),
-                layout.gridLeft + gridWidth / 2, layout.gridTop + gridWidth / 2, gridWidth * NOTE_WIDTH, poseStack, buffer,
-                light);
+        List<FormattedText> lines = font.getSplitter().splitLines(note, Integer.MAX_VALUE, Style.EMPTY);
+        float widest = (float) lines.stream().mapToDouble(font::width).max().orElse(1);
+        float scale = Math.min(gridWidth * NOTE_WIDTH / widest, TEXT_MAX_SCALE);
+        for (int i = 0; i < lines.size(); i++) {
+            float y = layout.gridTop + gridWidth / 2 + (i - (lines.size() - 1) / 2F) * NOTE_LINE_HEIGHT * scale;
+            drawText(font, lines.get(i), layout.gridLeft + gridWidth / 2, y, font.width(lines.get(i)) * scale, poseStack,
+                    buffer, light);
+        }
     }
 
     /** One line, as large as fits. The position of its center and its width are in pixels of the board texture. */

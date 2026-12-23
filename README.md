@@ -23,7 +23,9 @@ This branch is for Minecraft 1.20.1. The one for Minecraft 1.21.1 (NeoForge) is 
   make the next size: iron ingots in the four corners for 5x5, gold ingots for 7x7, diamonds for 9x9.
   Mechanical Crafters can't make these upgrades.
 
-Needs Create and JEI 15.40 or newer. EMI is optional, and needs JEI next to it: that is where it gets Create's recipes from.
+Needs Create, and a recipe viewer to pin recipes: JEI 15.40 or newer, or EMI with
+[TooManyRecipeViewers](https://modrinth.com/mod/tmrv) (TMRV). EMI next to JEI works too. EMI by itself does not show Create's recipes.
+Without a working viewer the mod still loads, and the blueprint says what to install.
 On a server, both the server and the players need the mod.
 
 ## Building
@@ -32,6 +34,8 @@ With a Java 21 JDK: `gradlew build` (it downloads the Java 17 that this version 
 The automatic test plays through the mod in a real game window, in about a minute and a half: `gradlew runClientAutotest`
 (needs about 3 GB of free memory). To play only one part of it, add `-Ppart=recipes`, `pin`, `board`, `walls`, `hang` or `persistence`.
 `gradlew runClientAutotestEmi` tests the pin button in EMI, in under a minute. `gradlew runClientEmi` is a normal test game with EMI.
+`gradlew runClientAutotestViewers -Pviewers=none` tests what the blueprint says without a recipe viewer. The other choices are `emi`,
+`emi+tmrv` and `oldjei`. Run one at a time.
 `gradlew runClientAutotestBackpacks` tests filling from Sophisticated Backpacks, in about a minute.
 The results are the `AUTOTEST` lines in `logs/latest.log` in `devtest`, `devtest-emi` or `devtest-backpacks`, inside `run-1.20.1`.
 See [TODO.md](TODO.md) for what is still untested.

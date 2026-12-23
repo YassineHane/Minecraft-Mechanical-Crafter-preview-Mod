@@ -15,7 +15,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -69,11 +68,6 @@ public class MechanicalCrafterPreview {
 
     public static BlueprintItem blueprint(BlueprintSize size) {
         return BLUEPRINTS.get(size).get();
-    }
-
-    /** The recipe viewer to name in texts. Only right on the player's side. EMI replaces JEI's screens when both are there. */
-    static String recipeViewerName() {
-        return ModList.get().isLoaded("emi") ? "EMI" : "JEI";
     }
 
     private static void fillCreativeTabs(BuildCreativeModeTabContentsEvent event) {
