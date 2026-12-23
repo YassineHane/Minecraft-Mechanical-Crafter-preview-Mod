@@ -26,10 +26,22 @@ class EmiViewer implements RecipeViewer {
     @Override
     public void show(ResourceLocation category, ResourceLocation recipe) {
         EmiRecipe found = EmiApi.getRecipeManager().getRecipes().stream()
-                .filter(r -> r.getCategory().getId().equals(category))
-                .filter(r -> r.getBackingRecipe() != null && r.getBackingRecipe().id().equals(recipe))
+                .filter(r -> isCategory(r.getCategory().getId(), category))
+                .filter(r -> isRecipe(r, recipe))
                 .findFirst().orElseThrow(() -> new IllegalStateException("EMI does not list " + recipe + " in " + category));
         EmiApi.displayRecipe(found);
+    }
+
+    /** The add-on Create EMI has its own tabs. */
+    private static boolean isCategory(ResourceLocation shown, ResourceLocation category) {
+        return shown.equals(category) || shown.getNamespace().equals("createemi") && shown.getPath().equals(category.getPath());
+    }
+
+    /** By the id that EMI has, or one that a mod made of it, such as toomanyrecipeviewers:/create/something. */
+    private static boolean isRecipe(EmiRecipe shown, ResourceLocation recipe) {
+        return shown.getBackingRecipe() != null ? shown.getBackingRecipe().id().equals(recipe)
+                : shown.getId() != null && shown.getId().getPath().startsWith("/")
+                        && shown.getId().getPath().endsWith("/" + recipe.getNamespace() + "/" + recipe.getPath());
     }
 
     @Override

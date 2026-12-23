@@ -1,11 +1,15 @@
 # TODO
 
-Version 0.6.0 builds and loads in a test game with Create 6.0.10, JEI 19.76.1 and EMI 1.1.24.
+Version 0.7.0 builds and loads in a test game with Create 6.0.10, JEI 19.76.1 and EMI 1.1.24.
 All 59 checks of the automatic test pass
 (`gradlew runClientAutotest`, about a minute and a half).
+So do those of `gradlew runClientAutotestViewers` without a recipe viewer, with EMI alone, with EMI and TooManyRecipeViewers 0.9.0,
+with EMI and the add-on EMI for Create 1.1.1, and with a JEI from before the pin button could work (19.21).
 
 ## Confirmed in the test game
 - The pin button in JEI and in EMI pins a recipe, replaces the previous one, and unpins when clicked again
+- It works the same in EMI with TooManyRecipeViewers or EMI for Create instead of JEI. Without a viewer that can pin recipes,
+  the item, the board and clicking a crafter say what to install
 - Recipes over 9x9 can't be pinned; regular shaped recipes in the "Automated Shaped Crafting" tab can
 - The pin survives death, changing dimension and relogging
 - Holding right-click raises the board, releasing lowers it, with no slowdown and no damage blocking
@@ -50,7 +54,8 @@ All 59 checks of the automatic test pass
 - [ ] Tilt the board up in third person. It is held flat like a tray, so from the front it is seen edge-on (fine for now)
 
 ## Not covered by the automatic test
-- [ ] EMI together with TooManyRecipeViewers instead of JEI, and EMI inside the modpack
+- [ ] The EMI add-on Create EMI, whose tabs the mod should recognise
+- [ ] EMI inside the modpack
 - [ ] Playing on a dedicated server with two players (the friend must not see your recipe,
   and each must see their own on a blueprint on the wall)
 - [ ] Using Create's wrench, slot cover or mechanical arm on a crafter while holding the blueprint with a recipe pinned

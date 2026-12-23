@@ -32,11 +32,13 @@ Pin a Mechanical Crafter recipe in JEI or EMI and read it off a blueprint in you
     ordering="NONE"
     side="BOTH"
 
-# Also needed with EMI, which gets Create's recipes from JEI. 19.27 is the first version where mods can add recipe buttons.
+# To pin recipes, players need JEI, or EMI with something that gives it Create's recipes: JEI, TooManyRecipeViewers (which
+# says it is JEI) or an EMI add-on for Create. Without them the game still starts, and the blueprint says what to install.
+# Older versions than 19.27 have no button to pin with, see PinSupport.
 [[dependencies.${mod_id}]]
     modId="jei"
-    type="required"
-    versionRange="[19.27.0,)"
+    type="optional"
+    versionRange="[19.0.0,)"
     ordering="NONE"
     side="CLIENT"
 

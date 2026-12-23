@@ -29,11 +29,13 @@ public final class RecipePin {
     public static final ResourceLocation ICON = MechanicalCrafterPreview.id("textures/gui/pin.png");
     public static final int ICON_SIZE = 9;
 
-    /** Create's own ids. Viewers that take over its recipes keep them. */
+    /** Create's own ids. Viewers that take over its recipes keep them, except the EMI add-on Create EMI. */
     private static final Set<ResourceLocation> CRAFTER_CATEGORIES = Set.of(
             ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafting"),
             // Regular shaped recipes made in crafters, including any that are too big for a crafting table
-            ResourceLocation.fromNamespaceAndPath("create", "automatic_shaped"));
+            ResourceLocation.fromNamespaceAndPath("create", "automatic_shaped"),
+            ResourceLocation.fromNamespaceAndPath("createemi", "mechanical_crafting"),
+            ResourceLocation.fromNamespaceAndPath("createemi", "automatic_shaped"));
 
     private final RecipeHolder<?> recipe;
     /** The smallest blueprint that can show the recipe. Empty when none can. */
@@ -51,8 +53,13 @@ public final class RecipePin {
      * @param recipe   the game's recipe behind what the viewer shows, or anything else if there is none
      */
     public static Optional<RecipePin> of(ResourceLocation category, @Nullable Object recipe) {
-        return CRAFTER_CATEGORIES.contains(category) && recipe instanceof RecipeHolder<?> holder
+        return isCrafterCategory(category) && recipe instanceof RecipeHolder<?> holder
                 && CrafterGrid.hasLayout(holder.value()) ? Optional.of(new RecipePin(holder)) : Optional.empty();
+    }
+
+    /** Whether Mechanical Crafters make the recipes in that tab. */
+    public static boolean isCrafterCategory(ResourceLocation id) {
+        return CRAFTER_CATEGORIES.contains(id);
     }
 
     /** False when the recipe is too large for every blueprint. The button is greyed out then. */

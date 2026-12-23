@@ -101,6 +101,15 @@ neoForge {
             programArguments.addAll '--width', '1280', '--height', '720'
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
+        // What the blueprint says with other recipe viewers, chosen with -Pviewers, see the dependencies
+        clientAutotestViewers {
+            client()
+            gameDirectory = project.file("run-devtest-viewers-" + (project.findProperty("viewers") ?: "jei"))
+            systemProperty "devtest.part", "viewers"
+            systemProperty "devtest.viewers", project.findProperty("viewers") ?: "jei"
+            programArguments.addAll "--width", "1280", "--height", "720"
+            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
+        }
         // Takes pictures for the mod's page. First copy the jars of Create Cobblestone,
         // Create: More Propulsion, Sable and Create Aeronautics to run-photos/mods
         clientPhotos {
@@ -145,7 +154,18 @@ dependencies {
     compileOnly("dev.emi:emi-neoforge:${emi_version}:api") { transitive = false }
     // Optional for players: only needed to find the backpack they are using
     compileOnly("maven.modrinth:sophisticated-backpacks:${sophisticated_backpacks_version}") { transitive = false }
-    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    // The recipe viewers in the test games: -Pviewers=none, emi, emi+tmrv, jei (when left out) or oldjei.
+    // Any other name that starts with emi+ is EMI with the add-on that you put in the mods folder of that test game.
+    var viewers = project.findProperty("viewers") ?: "jei"
+    if (viewers == "jei" || viewers == "oldjei") {
+        localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${viewers == "jei" ? jei_version : old_jei_version}"
+    }
+    if (viewers.startsWith("emi")) {
+        localRuntime("dev.emi:emi-neoforge:${emi_version}") { transitive = false }
+    }
+    if (viewers == "emi+tmrv") {
+        localRuntime("maven.modrinth:tmrv:${tmrv_version}") { transitive = false }
+    }
     localRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
     emiGameRuntimeOnly("dev.emi:emi-neoforge:${emi_version}") { transitive = false }
     // The test also looks inside EMI's screens

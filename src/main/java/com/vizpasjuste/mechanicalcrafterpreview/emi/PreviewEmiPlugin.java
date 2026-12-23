@@ -18,7 +18,7 @@ public class PreviewEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
         registry.addRecipeDecorator((recipe, widgets) ->
-                RecipePin.of(recipe.getCategory().getId(), recipe.getBackingRecipe())
+                RecipePin.of(recipe.getCategory().getId(), EmiRecipes.gameRecipe(recipe))
                         .ifPresent(pin -> widgets.add(new EmiPinButton(pin, widgets.getWidth() + BUTTON_MARGIN, 0))));
     }
 }

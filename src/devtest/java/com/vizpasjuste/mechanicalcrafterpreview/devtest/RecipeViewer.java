@@ -6,7 +6,8 @@ import net.minecraft.resources.ResourceLocation;
 interface RecipeViewer {
     /** The one in this test game: EMI when it is installed, because it then replaces JEI's screens. */
     static RecipeViewer installed() {
-        return net.neoforged.fml.ModList.get().isLoaded("emi") ? new EmiViewer() : new JeiViewer();
+        var mods = net.neoforged.fml.ModList.get();
+        return mods.isLoaded("emi") ? new EmiViewer() : mods.isLoaded("jei") ? new JeiViewer() : new NoViewer();
     }
 
     /** What the mod should call it. */
