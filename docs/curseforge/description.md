@@ -17,7 +17,8 @@ Craft a Create Crafting Blueprint together with any sign.
 
 - Recipes can be up to 5x5.
 - Recipes smaller than your crafter wall go at the bottom, centred, or just left of the centre if they can't be centred exactly.
-- If a recipe leaves some crafters empty, start them with a redstone signal or put slot covers on the empty ones, as usual in Create.
+- If a recipe leaves some crafters empty, carry Create's slot covers: the mod puts them on the empty crafters, and the craft starts by itself. This works on walls up to 5x5. Without covers, or on bigger walls, start the crafters with a redstone signal, as usual in Create.
+- Slot covers stay on after crafting. If they are in the way of your next recipe, they go back to your inventory when you fill it in.
 - While a recipe is pinned and you hold the blueprint, right-clicking a crafter fills in the recipe. To place items by hand, unpin the recipe or put the blueprint away.
 
 ## Requirements

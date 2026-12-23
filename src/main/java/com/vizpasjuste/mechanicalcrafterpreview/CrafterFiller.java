@@ -7,23 +7,30 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.phys.BlockHitResult;
 
-/** Puts a recipe's items from a player's inventory into a wall of connected Mechanical Crafters. */
+/** Puts a recipe's items from a player's inventory into a wall of connected Mechanical Crafters, and covers the rest. */
 final class CrafterFiller {
+    static final ResourceLocation SLOT_COVER = ResourceLocation.fromNamespaceAndPath("create", "crafter_slot_cover");
     private static final int MAX_NAMES_IN_MESSAGE = 3;
 
     /** A crafter's place in the wall seen from the front, counted from the top left. */
@@ -33,7 +40,10 @@ final class CrafterFiller {
 
     private CrafterFiller() {}
 
-    /** Fills in what the player has. Returns what to tell the player, empty when everything went in. */
+    /**
+     * Fills in what the player has, and covers the unused crafters if the wall is no bigger than the blueprint's grid.
+     * Returns what to tell the player, empty when everything went in. Covers the player doesn't have are not mentioned.
+     */
     static Optional<Component> fill(Player player, MechanicalCrafterBlockEntity clicked, Direction front, CrafterGrid grid) {
         List<MechanicalCrafterBlockEntity> chain = RecipeGridHandler.getAllCraftersOfChain(clicked);
         if (chain == null) {
@@ -47,7 +57,10 @@ final class CrafterFiller {
         if (placements.isEmpty()) {
             return message("no_room");
         }
-        Optional<Map<Cell, Ingredient>> free = placements.stream().filter(p -> !isBlocked(wall, p)).findFirst();
+        boolean fitsBlueprint = fitsBlueprint(wall.keySet());
+        // Covers come off where the recipe needs them. Bigger walls don't get new ones, so there a place without covers is better.
+        Optional<Map<Cell, Ingredient>> free = placements.stream().filter(p -> !isBlocked(wall, p))
+                .min(Comparator.comparing(p -> !fitsBlueprint && needsCovered(wall, p)));
         if (free.isEmpty()) {
             return message("blocked");
         }
@@ -59,9 +72,12 @@ final class CrafterFiller {
                 needs.add(new Need(crafter, ingredient));
             }
         });
+        List<MechanicalCrafterBlockEntity> unused = fitsBlueprint ? unused(wall, free.get()) : List.of();
         if (needs.isEmpty()) {
-            return message("already_filled");
+            return coverAll(player, unused, front) ? Optional.empty() : message("already_filled");
         }
+        // All of them before the first item goes in, or the crafters could start on half a recipe
+        needs.stream().map(Need::crafter).filter(CrafterFiller::isCovered).forEach(crafter -> click(player, crafter, front, ItemStack.EMPTY));
         // Picky slots choose first, so that "any planks" doesn't use up the oak planks another slot insists on.
         needs.sort(Comparator.comparingInt(need -> need.ingredient.getItems().length));
 
@@ -78,8 +94,52 @@ final class CrafterFiller {
                 player.getInventory().placeItemBackInInventory(rest);
             }
         }
+        coverAll(player, unused, front);
         player.getInventory().setChanged();
         return missing.isEmpty() ? Optional.empty() : Optional.of(missingMessage(missing));
+    }
+
+    private static boolean fitsBlueprint(Set<Cell> cells) {
+        return cells.stream().allMatch(cell -> cell.x < CrafterGrid.SIZE && cell.y < CrafterGrid.SIZE);
+    }
+
+    /** The crafters that the recipe leaves empty and that have no cover yet. */
+    private static List<MechanicalCrafterBlockEntity> unused(Map<Cell, MechanicalCrafterBlockEntity> wall,
+            Map<Cell, Ingredient> placement) {
+        return wall.entrySet().stream()
+                .filter(entry -> !placement.containsKey(entry.getKey()) && !entry.getValue().craftingItemOrCoverPresent())
+                .map(Map.Entry::getValue).toList();
+    }
+
+    /** Puts slot covers on the crafters for as long as the player has any. Returns whether it placed at least one. */
+    private static boolean coverAll(Player player, List<MechanicalCrafterBlockEntity> crafters, Direction front) {
+        boolean placed = false;
+        for (MechanicalCrafterBlockEntity crafter : crafters) {
+            ItemStack cover = carriedCover(player);
+            if (cover.isEmpty()) {
+                break;
+            }
+            placed |= click(player, crafter, front, cover);
+        }
+        return placed;
+    }
+
+    /**
+     * As if the player clicked with that item, so that Create does the work: a cover is placed, and used up outside creative
+     * mode. An empty hand takes the cover off and puts it in the inventory, or drops it when that is full.
+     */
+    private static boolean click(Player player, MechanicalCrafterBlockEntity crafter, Direction front, ItemStack item) {
+        BlockPos pos = crafter.getBlockPos();
+        return crafter.getBlockState().useItemOn(item, player.level(), player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(pos.getCenter(), front, pos, false)).consumesAction();
+    }
+
+    /** The first stack of slot covers in the inventory. Unlike ingredients, creative players must carry one. */
+    private static ItemStack carriedCover(Player player) {
+        Inventory inventory = player.getInventory();
+        return Stream.concat(inventory.items.stream(), inventory.offhand.stream())
+                .filter(stack -> !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(SLOT_COVER))
+                .findFirst().orElse(ItemStack.EMPTY);
     }
 
     static Optional<Component> message(String key) {
@@ -173,16 +233,17 @@ final class CrafterFiller {
         return placements;
     }
 
-    /** Whether a cover or an item that doesn't belong there is in the way. */
+    /** Whether an item that doesn't belong there is in the way. */
     private static boolean isBlocked(Map<Cell, MechanicalCrafterBlockEntity> wall, Map<Cell, Ingredient> placement) {
         return wall.entrySet().stream().anyMatch(entry -> {
             MechanicalCrafterBlockEntity crafter = entry.getValue();
             Ingredient wanted = placement.get(entry.getKey());
-            if (crafter.craftingItemPresent()) {
-                return wanted == null || !wanted.test(crafter.getInventory().getItem(0));
-            }
-            return wanted != null && isCovered(crafter);
+            return crafter.craftingItemPresent() && (wanted == null || !wanted.test(crafter.getInventory().getItem(0)));
         });
+    }
+
+    private static boolean needsCovered(Map<Cell, MechanicalCrafterBlockEntity> wall, Map<Cell, Ingredient> placement) {
+        return placement.keySet().stream().anyMatch(cell -> isCovered(wall.get(cell)));
     }
 
     /** One matching item out of the inventory. Creative players get items they don't carry for free. */

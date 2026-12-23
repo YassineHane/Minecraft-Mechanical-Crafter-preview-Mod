@@ -1,7 +1,7 @@
 # TODO
 
-Version 0.2.2 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
-All 53 checks of the automatic test pass
+Version 0.3.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+All 62 checks of the automatic test pass
 (`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang`).
 
 ## Confirmed in the test game
@@ -13,6 +13,10 @@ All 53 checks of the automatic test pass
 - Right-clicking the front of a crafter with a recipe pinned fills the connected crafters from the inventory, in the
   right places, and the crafters then make the recipe. Holding the button counts as one click
 - With a recipe pinned, filling replaces placing the held item by hand.
+- Slot covers from the inventory go on the crafters the recipe leaves empty, on walls up to 5x5. Slots with a missing item
+  stay open, clicking again adds more covers, and with power the covered crafters start without redstone.
+  In creative mode one carried cover is enough and isn't used up
+- Covers in the way of the recipe go back to the inventory, or to crafters it leaves empty
 - Filling also works with slot covers, in creative mode and on walls facing any direction
 - Problems are explained above the hotbar: missing items, no room, other items in the way, still working, nothing pinned
 - In a copy of the "Create - Beginner to Master" pack, with Sodium, shaders and JEI++: pinning and filling its own recipes,

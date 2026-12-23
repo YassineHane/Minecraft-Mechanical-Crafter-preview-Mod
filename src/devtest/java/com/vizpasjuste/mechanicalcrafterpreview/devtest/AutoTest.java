@@ -52,6 +52,7 @@ public class AutoTest {
     private static final Logger LOG = LogUtils.getLogger();
     private static final String WORLD = "autotest";
     private static final String CRUSHING_WHEEL = "create:mechanical_crafting/crushing_wheel";
+    private static final String SLOT_COVER = "create:crafter_slot_cover";
     private static final String GENERATOR_WALL = ".BEB./BBBBB/PFMFM/BBPBB/.CLC.";
     private static final String EMPTY_WALL = "...../...../...../...../.....";
     /** Crafter wall: x -2..2, y -60..-56, facing the player, who stands south of it. */
@@ -571,12 +572,14 @@ public class AutoTest {
         check("fill: other items in the way are explained", message().contains("in the way")
                 && wall().equals("D..../...../...../...../....."));
 
-        // Slot covers: one in the way, then on every crafter the recipe leaves empty, which starts the craft by itself
+        // Slot covers: one where an item goes, then on every crafter the recipe leaves empty, which starts the craft by itself
         connectedWall();
         carry(blueprint(), ItemStack.EMPTY);
         cover(2, 3);
         click();
-        check("fill: a cover in the way is explained", message().contains("in the way") && wall().equals(EMPTY_WALL));
+        check("cover: one in the way moves to an unused crafter, even with items missing (" + covers() + ")",
+                message().contains("Missing") && wall().equals(EMPTY_WALL) && count(SLOT_COVER) == 0
+                        && covers().replace("#", "").length() == covers().length() - 1 && covers().charAt(20) == '.');
         connectedWall();
         for (int[] corner : new int[][] {{0, 0}, {4, 0}, {0, 4}, {4, 4}}) {
             cover(corner[0], corner[1]);
@@ -588,6 +591,8 @@ public class AutoTest {
         sleep(300);
         click();
         check("fill: covered crafters craft without redstone", crafted("create:mechanical_pump"));
+
+        slotCovers(generator);
 
         // Creative mode without any items, on walls facing every way
         for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.WEST, Direction.SOUTH)) {
@@ -608,6 +613,86 @@ public class AutoTest {
         check("fill: too few connected crafters is explained", message().contains("does not fit"));
         command("tp @s 0.5 -60 5.5 180 0");
         carry(ItemStack.EMPTY, blueprint());
+    }
+
+    /** Slot covers from the inventory go on the crafters the recipe leaves empty. */
+    private void slotCovers(String generator) {
+        command("gamemode survival");
+        connectedWall();
+        setPinned("minecraft:piston");
+        carry(blueprint(), ItemStack.EMPTY);
+        give(SLOT_COVER, 10, "minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:redstone", 1);
+        click();
+        check("cover: missing items are not covered, as many covers as carried (" + covers() + ")",
+                message().contains("1x Iron Ingot") && wall().equals("...../...../.CCC./.C.C./.CRC.")
+                        && covers().chars().filter(c -> c == '#').count() == 10 && covers().charAt(20) == '.'
+                        && count(SLOT_COVER) == 0);
+        give(SLOT_COVER, 10, "minecraft:iron_ingot", 1);
+        click();
+        check("cover: the next click adds the rest (" + covers() + ")",
+                wall().equals("...../...../.CCC./.CIC./.CRC.") && covers().equals("#####/#####/#...#/#...#/#...#")
+                        && count(SLOT_COVER) == 4);
+        shot("29_covered");
+
+        // Items first, covers later
+        connectedWall();
+        carry(blueprint(), ItemStack.EMPTY);
+        give("minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:iron_ingot", 1, "minecraft:redstone", 1);
+        click();
+        check("cover: none without covers in the inventory", covers().equals(EMPTY_WALL));
+        give(SLOT_COVER, 16);
+        click();
+        check("cover: added to a wall that already has its items",
+                covers().equals("#####/#####/#...#/#...#/#...#") && count(SLOT_COVER) == 0);
+
+        // Another recipe that needs most of the covered crafters
+        connectedWall();
+        for (int i = 0; i < 25; i++) {
+            if (i / 5 < 2 || i % 5 == 0 || i % 5 == 4) {
+                cover(i % 5, i / 5);
+            }
+        }
+        setPinned(generator);
+        carry(blueprint(), ItemStack.EMPTY);
+        give("create:brass_ingot", 6, "create:electron_tube", 1, "create:brass_casing", 5, "minecraft:packed_ice", 1,
+                "create:fluid_pipe", 2, "create:mechanical_drill", 1, "minecraft:magma_block", 1, "create:cogwheel", 2,
+                "create:large_cogwheel", 1, "create:precision_mechanism", 1);
+        click();
+        check("cover: those in the way of another recipe go back to the inventory (" + wall() + " " + covers() + ")",
+                wall().equals(GENERATOR_WALL) && covers().equals("#...#/...../...../...../#...#") && count(SLOT_COVER) == 12);
+
+        // With power, the covered wall starts by itself. The covers stay on for the next round.
+        connectedWall();
+        setPinned(generator);
+        command("setblock 45 -58 -1 create:creative_motor[facing=south]{ScrollValue:256}");
+        command("setblock 45 -58 0 create:cogwheel[axis=z]");
+        sleep(1500);
+        command("gamemode creative");
+        carry(blueprint(), stack(SLOT_COVER, 1));
+        click();
+        check("cover: creative needs just one, and the crafters start without redstone",
+                crafted("create:mechanical_pump") && count(SLOT_COVER) == 1);
+        check("cover: covers stay on after crafting (" + covers() + ")", covers().equals("#...#/...../...../...../#...#"));
+
+        // One column more than the blueprint shows
+        sixWideWall();
+        setPinned("minecraft:piston");
+        click();
+        check("cover: walls bigger than 5x5 get items but no covers (" + wall() + ")",
+                !wall().equals(EMPTY_WALL) && covers().equals(EMPTY_WALL));
+        sixWideWall();
+        cover(0, 4);
+        click();
+        check("cover: bigger walls use a place without covers if there is one (" + wall() + " " + covers() + ")",
+                wall().equals("...../...../.OOO./.CIC./.CRC.") && covers().equals("...../...../...../...../#...."));
+        setPinned(generator);
+    }
+
+    private void sixWideWall() {
+        connectedWall();
+        command("fill 39 -59 0 39 -56 0 create:mechanical_crafter[facing=south,pointing=down]");
+        command("setblock 39 -60 0 create:mechanical_crafter[facing=south,pointing=right]");
+        sleep(700);
     }
 
     /** Run inside a copy of the modpack: its own recipes, pinned with the button in JEI. */
@@ -722,6 +807,23 @@ public class AutoTest {
 
     private ItemStack crafterAt(ServerPlayer player, int column, int row) {
         return player.serverLevel().getCapability(Capabilities.ItemHandler.BLOCK, wallPos(column, row), null).getStackInSlot(0);
+    }
+
+    /** The wall seen from the front, with # for crafters that have a slot cover. */
+    private String covers() {
+        return fromServer(player -> {
+            StringBuilder rows = new StringBuilder();
+            for (int i = 0; i < 25; i++) {
+                var crafter = player.serverLevel().getBlockEntity(wallPos(i % 5, i / 5));
+                rows.append(i > 0 && i % 5 == 0 ? "/" : "");
+                rows.append(crafter.saveWithoutMetadata(player.registryAccess()).getBoolean("Cover") ? '#' : '.');
+            }
+            return rows.toString();
+        });
+    }
+
+    private int count(String id) {
+        return fromServer(player -> player.getInventory().countItem(stack(id, 1).getItem()));
     }
 
     /** First letter of the item in each crafter (its id without namespace), row by row, a dot for empty ones. */

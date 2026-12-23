@@ -11,7 +11,9 @@ read it off a blueprint in your hand or on a wall, then right-click the crafters
   To place items by hand instead, unpin the recipe or put the blueprint away. An empty hand still takes items out.
 - Sneak and right-click a wall to hang the blueprint there. Everyone sees their own pinned recipe on it.
   Right-click it to take it back.
-- If the recipe leaves crafters empty, start them with a redstone signal or put slot covers on the empty ones, as usual.
+- Carry Create's slot covers and they go on the crafters the recipe leaves empty, so the craft starts by itself.
+  This works on connected crafters up to 5x5. Without covers, or on bigger walls, use a redstone signal as usual.
+  Covers stay on after crafting. Those in the way of your next recipe go back to your inventory when you fill it in.
 - Craft it from a Create Crafting Blueprint and any sign.
 
 Needs Create and JEI 19.27 or newer. On a server, both the server and the players need the mod.

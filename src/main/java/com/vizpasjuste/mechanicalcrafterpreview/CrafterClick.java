@@ -23,7 +23,7 @@ final class CrafterClick {
     /** Create gives these their own use on crafters. */
     private static final Set<ResourceLocation> CREATE_TOOLS = Set.of(
             ResourceLocation.fromNamespaceAndPath("create", "wrench"),
-            ResourceLocation.fromNamespaceAndPath("create", "crafter_slot_cover"),
+            CrafterFiller.SLOT_COVER,
             ResourceLocation.fromNamespaceAndPath("create", "mechanical_arm"));
     /** Holding the button clicks again every 4 ticks. Clicks closer together than this count as one. */
     private static final int SAME_CLICK_TICKS = 7;
