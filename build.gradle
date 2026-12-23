@@ -69,35 +69,13 @@ neoForge {
             client()
             loadedMods = [mods."${mod_id}"]
         }
-        // Plays through the mod by itself and saves screenshots in run-devtest/screenshots
+        // Plays through the mod by itself and saves screenshots in run-devtest/screenshots.
+        // Only one part of it: -Ppart=recipes, board, walls, hang or persistence
         clientAutotest {
             client()
             gameDirectory = project.file('run-devtest')
+            systemProperty 'devtest.part', project.findProperty('part') ?: 'all'
             programArguments.addAll '--width', '1280', '--height', '720'
-            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
-        }
-        // The part of the test that fills the crafters. Can run at the same time as clientAutotest
-        clientAutotestFill {
-            client()
-            gameDirectory = project.file("run-devtest-fill")
-            systemProperty "devtest.part", "fill"
-            programArguments.addAll "--width", "1280", "--height", "720"
-            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
-        }
-        // The part of the test that hangs the blueprint on walls. Can run at the same time as the others
-        clientAutotestHang {
-            client()
-            gameDirectory = project.file("run-devtest-hang")
-            systemProperty "devtest.part", "hang"
-            programArguments.addAll "--width", "1280", "--height", "720"
-            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
-        }
-        // The part of the test that goes through every size of blueprint. Can run at the same time as the others
-        clientAutotestSizes {
-            client()
-            gameDirectory = project.file("run-devtest-sizes")
-            systemProperty "devtest.part", "sizes"
-            programArguments.addAll "--width", "1280", "--height", "720"
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
         // Takes pictures for the mod's page. First copy the jars of Create Cobblestone,

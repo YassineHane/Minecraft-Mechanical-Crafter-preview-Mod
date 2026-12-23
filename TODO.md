@@ -1,8 +1,8 @@
 # TODO
 
 Version 0.5.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
-All 81 checks of the automatic test pass
-(`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang runClientAutotestSizes`).
+All 57 checks of the automatic test pass
+(`gradlew runClientAutotest`, about a minute and a half).
 
 ## Confirmed in the test game
 - The pin button in JEI pins a recipe, replaces the previous one, and unpins when clicked again
@@ -22,7 +22,7 @@ All 81 checks of the automatic test pass
 - In a copy of the "Create - Beginner to Master" pack, with Sodium, shaders and JEI++: pinning and filling its own recipes,
   gold and diamond backpacks included. An upgraded backpack is the one you carried
   (the first one in the inventory, if there are several)
-  (17 checks with the backpack ones below, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
+  (13 checks with the backpack ones below, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
 - With Sophisticated Backpacks: items and slot covers missing from the inventory come from the active backpack, worn in the
   back slot or carried. Other backpacks are left alone, creative mode uses nothing up, and a backpack being upgraded goes
   in after the items inside it

@@ -1,20 +1,25 @@
 package com.vizpasjuste.mechanicalcrafterpreview.devtest;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintItem;
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
+import com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
 
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -22,6 +27,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,47 +35,67 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
 /**
- * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the clientAutotest runs in
- * build.gradle, which each play one part: main, fill (filling crafters), hang (on walls),
- * sizes (every size of blueprint), pack (inside a copy of the modpack)
- * or photos (only takes pictures for the mod's page).
+ * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the runs in build.gradle.
+ * The normal test plays recipes, board, walls, hang and persistence in one world, or only the part that is asked for.
+ * The parts pack (inside a copy of the modpack) and photos (only takes pictures for the mod's page) have their own runs.
+ *
+ * To keep it short: wait for ticks or for a condition instead of a fixed time, and let one scene check several things.
  */
 @Mod(value = "mechanical_crafter_preview_devtest", dist = Dist.CLIENT)
 public class AutoTest {
     private static final Logger LOG = LogUtils.getLogger();
     private static final String WORLD = "autotest";
-    private static final String CRUSHING_WHEEL = "create:mechanical_crafting/crushing_wheel";
     private static final String SLOT_COVER = "create:crafter_slot_cover";
+    private static final String PISTON = "minecraft:piston";
+    private static final String GENERATOR = "mechanical_crafter_preview_devtest:generator";
+    private static final String PLANKS_EVEN = "mechanical_crafter_preview_devtest:planks_even";
+    private static final String GIANT_WHEEL = "mechanical_crafter_preview_devtest:giant_wheel";
+    /** A recipe for every size of blueprint, that doesn't fit on the next smaller one. */
+    private static final String[] SIZE_RECIPES = {PISTON, GENERATOR,
+            "mechanical_crafter_preview_devtest:large_generator", GIANT_WHEEL};
     private static final String GENERATOR_WALL = ".BEB./BBBBB/PFMFM/BBPBB/.CLC.";
+    private static final String GENERATOR_COVERS = "#...#/...../...../...../#...#";
     private static final String EMPTY_WALL = "...../...../...../...../.....";
-    /** Crafter wall: x -2..2, y -60..-56, facing the player, who stands south of it. */
-    private static final BlockPos WALL_CENTER = new BlockPos(0, -58, 0);
+    /** The mod counts clicks less than 7 ticks apart as one. */
+    private static final int TICKS_BETWEEN_CLICKS = 8;
 
     private final Minecraft mc = Minecraft.getInstance();
     private boolean started;
     private int failures;
+    private volatile int clientTicks;
+    private volatile int serverTicks;
+    /** Whether the server changed something that the client may not know about yet. */
+    private boolean unsettled;
+    private long lastClick;
+    private int wallCells = 5;
     private Direction wallFacing = Direction.SOUTH;
 
     public AutoTest() {
         skipGameTests();
         // Create stops at 9x9. One more than the largest blueprint, to test what doesn't fit on it
         net.minecraft.world.item.crafting.ShapedRecipePattern.setCraftingSize(10, 10);
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> clientTicks++);
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> serverTicks++);
         NeoForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) -> {
             // Shown the first time a game folder is used
             if (event.getScreen() instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) {
@@ -104,14 +130,14 @@ public class AutoTest {
             LOG.error("AUTOTEST crashed", t);
         }
         LOG.info("AUTOTEST finished with {} failure(s)", failures);
+        sleep(500); // The last screenshot is still being written
         client(() -> mc.stop());
     }
 
-    private void run() throws Exception {
+    private void run() {
         // Opening a world while resources are still loading would hang the game
-        do {
-            sleep(3000);
-        } while (fromClient(() -> mc.getOverlay() != null));
+        sleep(500);
+        waitFor("the title screen", () -> fromClient(() -> mc.getOverlay() == null));
         client(() -> {
             mc.options.pauseOnLostFocus = false;
             mc.options.guiScale().set(2);
@@ -125,193 +151,405 @@ public class AutoTest {
                     new TitleScreen());
         });
         waitForWorld();
-        // The new world is made over the previous run's folder, and entities from that run can still be in it
-        String leftOver = fromServer(player -> {
-            List<String> found = new java.util.ArrayList<>();
-            player.serverLevel().getAllEntities().forEach(entity -> found.add(entity.toString()));
-            return found.toString();
-        });
-        LOG.info("AUTOTEST left over from the previous run: {}", leftOver);
+        for (String rule : List.of("doDaylightCycle false", "doMobSpawning false", "doTileDrops false",
+                "doImmediateRespawn true", "keepInventory true")) {
+            command("gamerule " + rule);
+        }
+        // The new world is made over the previous run's folder. Entities from that run can still be in it, and the player can
+        // still be burning from the Nether.
+        server(net.minecraft.world.entity.Entity::clearFire);
         command("kill @e[type=!player]");
         command("kill @e[type=item]");
-        String part = System.getProperty("devtest.part", "main");
-        if (!part.equals("main")) {
-            command("gamerule doDaylightCycle false");
-            command("time set noon");
-            command("fill -2 -60 0 2 -56 0 create:mechanical_crafter[facing=south]");
-            if (part.equals("pack")) {
-                packRecipes();
-            } else if (part.equals("photos")) {
-                photos();
-            } else if (part.equals("hang")) {
-                hangOnWall();
-            } else if (part.equals("sizes")) {
-                sizes();
-            } else {
-                fillCrafters();
-            }
-            return;
-        }
-        command("gamerule doDaylightCycle false");
-        command("gamerule doImmediateRespawn true");
-        command("gamerule keepInventory true");
-        command("time set noon");
+        // Five columns that are not connected to each other
         command("fill -2 -60 0 2 -56 0 create:mechanical_crafter[facing=south]");
+
+        String only = System.getProperty("devtest.part", "all");
+        switch (only) {
+            case "all" -> List.of("recipes", "board", "walls", "hang", "persistence").forEach(this::play);
+            default -> play(only);
+        }
+    }
+
+    private void play(String part) {
+        long start = System.currentTimeMillis();
+        command("gamemode survival");
+        command("time set noon");
+        switch (part) {
+            case "recipes" -> recipes();
+            case "board" -> board();
+            case "walls" -> walls();
+            case "hang" -> hang();
+            case "persistence" -> persistence();
+            case "pack" -> pack();
+            case "photos" -> photos();
+            default -> throw new IllegalArgumentException("No such part: " + part);
+        }
+        LOG.info("AUTOTEST part {} took {} s", part, (System.currentTimeMillis() - start) / 1000);
+    }
+
+    // --- parts
+
+    private void recipes() {
+        check("recipes: 3x3 is made from a crafting blueprint and a sign", fromServer(player -> isMade(player,
+                CraftingInput.of(2, 1, List.of(stack("create:crafting_blueprint", 1), new ItemStack(Items.BIRCH_SIGN))),
+                BlueprintSize.THREE, true)));
+        String[] metals = {"minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:diamond"};
+        for (int i = 0; i < metals.length; i++) {
+            BlueprintSize before = BlueprintSize.values()[i];
+            BlueprintSize after = BlueprintSize.values()[i + 1];
+            ItemStack corner = stack(metals[i], 1);
+            ItemStack none = ItemStack.EMPTY;
+            check("recipes: " + after.label() + " is made from " + before.label() + " and 4 " + metals[i]
+                    + ", but not in crafters", fromServer(player -> isMade(player, CraftingInput.of(3, 3,
+                            List.of(corner, none, corner, none, blueprint(before), none, corner, none, corner)), after, false)));
+        }
+    }
+
+    private static boolean isMade(ServerPlayer player, CraftingInput input, BlueprintSize size, boolean allowedInCrafters) {
+        return player.server.getRecipeManager()
+                .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, player.level())
+                .filter(r -> r.value().assemble(input, player.registryAccess()).is(MechanicalCrafterPreview.blueprint(size)))
+                .filter(r -> allowedInCrafters
+                        || !com.simibubi.create.content.kinetics.crafter.RecipeGridHandler.isRecipeAllowed(r, input))
+                .isPresent();
+    }
+
+    /** Pinning in JEI, what the board looks like, and clicks that must be left to Create. */
+    private void board() {
+        setPinned(null);
         stand(0.5, 5.5);
-        server(player -> player.setItemInHand(InteractionHand.OFF_HAND, blueprint()));
-        sleep(1500);
-        shot("01_blank_rest");
+        carry(ItemStack.EMPTY, blueprint());
+        ticks(12);
+        shot("01_blank");
 
         // Pin by really clicking JEI's button
-        pin("create:mechanical_crafting", "mechanical_crafter_preview_devtest:generator", "02_jei");
-        check("clicking the button pins the recipe",
-                "mechanical_crafter_preview_devtest:generator".equals(pinned()));
-        shot("03_jei_pinned");
+        pin("create:mechanical_crafting", GENERATOR, "02_jei");
+        check("board: clicking the button pins the recipe", GENERATOR.equals(pinned()));
+        pin("create:automatic_shaped", PISTON, "03_jei_automatic_shaped");
+        check("board: shaped crafting can be pinned, and replaces the first", PISTON.equals(pinned()));
+        pin("create:mechanical_crafting", GIANT_WHEEL, "04_jei_9x9");
+        check("board: a 9x9 recipe can be pinned", GIANT_WHEEL.equals(pinned()));
+        pin("create:mechanical_crafting", "mechanical_crafter_preview_devtest:ten", "05_jei_too_large");
+        check("board: a recipe over 9x9 can't be pinned", GIANT_WHEEL.equals(pinned()));
+        pin("create:mechanical_crafting", GIANT_WHEEL, null);
+        check("board: clicking the button again unpins", pinned() == null);
         closeScreens();
-        shot("04_rest");
-        raise(true);
-        check("holding right-click raises the board", fromClient(() -> mc.player.isUsingItem()));
-        check("raised board does not block", fromClient(() -> !mc.player.isBlocking()));
-        shot("05_raised");
-        raise(false);
-        check("releasing right-click lowers the board", fromClient(() -> !mc.player.isUsingItem()));
 
-        // Walking speed
-        double normal = walkDistance();
+        // Walking speed, at rest and raised
+        setPinned(GENERATOR);
+        stand(-20.5, 20.5);
+        settle();
+        client(() -> mc.options.keyUp.setDown(true));
+        ticks(15);
+        double normal = fromClient(() -> mc.player.getDeltaMovement().horizontalDistance());
         raise(true);
-        double raised = walkDistance();
+        double raised = fromClient(() -> mc.player.getDeltaMovement().horizontalDistance());
+        client(() -> mc.options.keyUp.setDown(false));
+        check("board: holding right-click raises it, without blocking",
+                fromClient(() -> mc.player.isUsingItem() && !mc.player.isBlocking()));
+        check("board: raised does not slow you down (" + normal + " vs " + raised + ")",
+                normal > 0.05 && raised > normal * 0.95);
         raise(false);
-        check("raised board does not slow you down (" + normal + " vs " + raised + ")",
-                raised > normal * 0.95 && normal > 1);
+        check("board: releasing right-click lowers it", fromClient(() -> !mc.player.isUsingItem()));
 
         // Right-clicking a crafter with nothing pinned leaves everything to Create
         setPinned(null);
         stand(0.5, 3.0);
-        sleep(500);
         raise(true);
-        check("blueprint in offhand: crafter stays empty", crafterItem().isEmpty());
-        check("blueprint in offhand: still in the offhand", fromClient(() -> isBlueprint(mc.player.getOffhandItem())));
-        check("blueprint in offhand: board not raised by a crafter", fromClient(() -> !mc.player.isUsingItem()));
+        check("board: blueprint in the offhand does nothing to a crafter", crafterItem().isEmpty()
+                && fromClient(() -> isBlueprint(mc.player.getOffhandItem()) && !mc.player.isUsingItem()));
         raise(false);
-        server(player -> player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 5)));
-        sleep(300);
+        carry(new ItemStack(Items.IRON_INGOT, 5), blueprint());
         click();
-        check("item in main hand still goes into the crafter", crafterItem().is(Items.IRON_INGOT));
-        server(player -> player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
-        sleep(300);
+        check("board: item in main hand still goes into the crafter", crafterItem().is(Items.IRON_INGOT));
+        carry(ItemStack.EMPTY, blueprint());
         click();
-        check("empty hand still takes the item out, blueprint does not go in", crafterItem().isEmpty());
-        server(player -> {
-            player.getInventory().clearContent();
-            player.setItemInHand(InteractionHand.MAIN_HAND, blueprint());
-        });
-        sleep(300);
+        check("board: empty hand still takes the item out, blueprint does not go in", crafterItem().isEmpty());
+        carry(blueprint(), ItemStack.EMPTY);
         click();
-        check("blueprint in main hand: crafter stays empty", crafterItem().isEmpty());
-        check("blueprint in main hand: still in hand", fromClient(() -> isBlueprint(mc.player.getMainHandItem())));
+        check("board: blueprint in the main hand stays there and says to pin a recipe (" + message() + ")",
+                crafterItem().isEmpty() && message().contains("Pin a Mechanical Crafter recipe")
+                        && fromClient(() -> isBlueprint(mc.player.getMainHandItem())));
+        setPinned(GENERATOR);
+        click();
+        check("board: too few connected crafters is explained (" + message() + ")", message().contains("does not fit"));
 
-        // Main hand, both hands, night
-        setPinned("mechanical_crafter_preview_devtest:generator");
+        // Every size raised, with a recipe that needs it. Seen from outside with the largest one.
         stand(0.5, 5.5);
-        sleep(800);
-        shot("06_mainhand_rest");
+        BlueprintSize[] sizes = BlueprintSize.values();
+        for (int i = 0; i < sizes.length; i++) {
+            setPinned(SIZE_RECIPES[i]);
+            carry(ItemStack.EMPTY, blueprint(sizes[i]));
+            raise(true);
+            shot("06_raised_" + sizes[i].label());
+            raise(false);
+        }
+        client(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         raise(true);
-        shot("07_mainhand_raised");
+        shot("07_third_person_front_raised");
         raise(false);
-        server(player -> player.setItemInHand(InteractionHand.OFF_HAND, blueprint()));
-        sleep(800);
-        shot("08_both_hands");
-        server(player -> player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
-        command("time set midnight");
-        sleep(1500);
-        shot("09_night_rest");
+        client(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        ticks(12);
+        shot("08_third_person_back");
+        client(() -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+
+        // Long name and tags
+        setPinned(PLANKS_EVEN);
+        carry(ItemStack.EMPTY, blueprint());
         raise(true);
-        shot("10_night_raised");
+        shot("09_tags_long_name");
+        ticks(22);
+        shot("10_tags_next_option");
+        server(player -> player.getInventory().add(new ItemStack(Items.CHERRY_PLANKS)));
+        settle();
+        shot("11_tags_carrying_cherry_planks");
+        raise(false);
+
+        // Both hands, night
+        setPinned(GENERATOR);
+        carry(blueprint(), blueprint());
+        ticks(12);
+        shot("12_both_hands");
+        command("time set midnight");
+        raise(true);
+        shot("13_night_main_hand_raised");
         raise(false);
         command("time set noon");
 
-        // Other shapes
-        pin("create:mechanical_crafting", "mechanical_crafter_preview_devtest:planks_even", null);
-        closeScreens();
-        raise(true);
-        shot("11_tags_4x2_long_name");
-        sleep(1100);
-        shot("12_tags_next_option");
-        raise(false);
-        server(player -> player.getInventory().add(new ItemStack(Items.CHERRY_PLANKS)));
-        sleep(500);
-        raise(true);
-        shot("13_tags_carrying_cherry_planks");
-        raise(false);
-        pin("create:mechanical_crafting", CRUSHING_WHEEL, null);
-        check("pinning another recipe replaces the first", CRUSHING_WHEEL.equals(pinned()));
-        pin("create:mechanical_crafting", "mechanical_crafter_preview_devtest:ten", "14_jei_too_large");
-        check("a recipe over 9x9 can't be pinned", CRUSHING_WHEEL.equals(pinned()));
-        pin("create:automatic_shaped", "minecraft:piston", "15_jei_automatic_shaped");
-        check("shaped crafting in crafters can be pinned", "minecraft:piston".equals(pinned()));
-        closeScreens();
-        raise(true);
-        shot("16_piston_3x3_bottom");
-        raise(false);
-        pin("create:mechanical_crafting", CRUSHING_WHEEL, null);
-        closeScreens();
-        raise(true);
-        shot("17_crushing_wheel");
-        raise(false);
-
-        // Seen from outside
-        client(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-        sleep(500);
-        shot("18_third_person_front");
-        raise(true);
-        shot("19_third_person_front_raised");
-        raise(false);
-        client(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-        sleep(500);
-        shot("20_third_person_back");
-        client(() -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-        server(player -> player.getInventory().add(blueprint()));
-        sleep(500);
+        // As an item
+        carry(blueprint(sizes[0]), blueprint(sizes[1]));
+        server(player -> {
+            player.getInventory().setItem(1, blueprint(sizes[2]));
+            player.getInventory().setItem(2, blueprint(sizes[3]));
+        });
+        settle();
         client(() -> mc.setScreen(new InventoryScreen(mc.player)));
-        sleep(800);
-        shot("21_inventory");
+        ticks(5);
+        shot("14_inventory");
         closeScreens();
         command("summon item ~ ~ ~-2 {Item:{id:\"mechanical_crafter_preview:mechanical_crafter_blueprint\"},PickupDelay:32767,NoGravity:1b}");
         command("setblock 1 -60 3 minecraft:stone");
         command("summon item_frame 1 -60 4 {Facing:3b,Item:{id:\"mechanical_crafter_preview:mechanical_crafter_blueprint\"}}");
         client(() -> mc.player.setXRot(35));
-        sleep(1000);
-        shot("22_dropped_and_item_frame");
-
-        // Pins must survive death, dimension changes and relogging
-        command("kill @s");
-        sleep(3000);
-        check("pin survives death", CRUSHING_WHEEL.equals(pinned()));
-        command("execute in minecraft:the_nether run tp @s 0 100 0");
-        sleep(4000);
-        check("pin survives changing dimension", CRUSHING_WHEEL.equals(pinned()));
-        command("execute in minecraft:overworld run tp @s 0.5 -60 5.5 180 0");
-        sleep(3000);
-        relog();
-        check("pin survives relogging", CRUSHING_WHEEL.equals(pinned()));
-
-        pin("create:mechanical_crafting", CRUSHING_WHEEL, null);
-        check("clicking the button again unpins", pinned() == null);
-
-        // Crafting recipe
-        check("craftable from a crafting blueprint and a sign", fromServer(player -> {
-            var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, List.of(
-                    new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                            .get(ResourceLocation.parse("create:crafting_blueprint"))),
-                    new ItemStack(Items.BIRCH_SIGN)));
-            return player.server.getRecipeManager()
-                    .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, player.level())
-                    .map(r -> r.value().assemble(input, player.registryAccess()).is(MechanicalCrafterPreview.blueprint(BlueprintSize.THREE)))
-                    .orElse(false);
-        }));
+        ticks(10);
+        shot("15_dropped_and_item_frame");
+        command("setblock 1 -60 3 minecraft:air");
+        command("kill @e[type=item_frame]");
     }
 
-    // --- actions
+    /** Filling and covering crafters. */
+    private void walls() {
+        // Every size on a wall of its own size, each facing another way. With power it starts by itself once it is covered.
+        BlueprintSize[] sizes = BlueprintSize.values();
+        Direction[] facings = {Direction.SOUTH, Direction.EAST, Direction.NORTH, Direction.WEST};
+        for (int i = 0; i < sizes.length; i++) {
+            BlueprintSize size = sizes[i];
+            String recipe = SIZE_RECIPES[i];
+            String name = "walls: " + size.label() + " facing " + facings[i];
+            command("gamemode creative");
+            setPinned(recipe);
+            buildWall(size.cells, facings[i]);
+            if (i > 0) {
+                carry(blueprint(sizes[i - 1]), ItemStack.EMPTY);
+                click();
+                check(name + ", " + sizes[i - 1].label() + " is too small (" + message() + ")",
+                        message().contains("needs a " + size.label() + " blueprint") && items() == 0);
+            }
+            // With one in each hand, the larger one counts. Creative mode needs one cover and no items.
+            carry(blueprint(sizes[Math.max(i - 1, 0)]), blueprint(size));
+            give(SLOT_COVER, 1);
+            power();
+            waitForNextClick();
+            command("tick freeze"); // Or it would be crafting before anyone can look
+            click();
+            String covers = covers();
+            check(name + " is filled and covered (" + wall() + " " + covers + ")", isShown(recipe, size, true));
+            check(name + ", creative doesn't use up the cover", count(SLOT_COVER) == 1);
+            shot("20_filled_" + size.label());
+            String result = fromServer(player -> BuiltInRegistries.ITEM.getKey(recipe(player, recipe)
+                    .getResultItem(player.registryAccess()).getItem()).toString());
+            check(name + " makes " + result + " without redstone, and stays covered",
+                    crafted(result) && covers().equals(covers));
+        }
+
+        // Without covers it takes redstone. Four columns can't be centred on five, so they go left.
+        setPinned(PLANKS_EVEN);
+        buildWall(5, Direction.SOUTH);
+        carry(blueprint(), ItemStack.EMPTY);
+        give("minecraft:oak_planks", 4, "minecraft:white_wool", 2);
+        click();
+        check("walls: even recipe is at the bottom, left, without covers (" + wall() + ")",
+                wall().equals("...../...../...../OWWO./SOOC.") && covers().equals(EMPTY_WALL));
+        power();
+        waitForNextClick();
+        redstone();
+        waitTicks(0, 3);
+        command("tick freeze");
+        click();
+        check("walls: running crafters are left alone (" + message() + ")", message().contains("still working"));
+        check("walls: redstone starts it", crafted("minecraft:polished_blackstone_brick_stairs"));
+
+        // Larger than the blueprint: no new covers, and a place without covers is better
+        setPinned(PISTON);
+        buildWall(5, Direction.SOUTH);
+        cover(1, 4);
+        carry(blueprint(BlueprintSize.THREE), ItemStack.EMPTY);
+        give(SLOT_COVER, 1);
+        click();
+        check("walls: 3x3 on a 5x5 wall goes beside the cover and adds none (" + wall() + " " + covers() + ")",
+                wall().equals("...../...../..OOO/..CIC/..CRC") && covers().equals("...../...../...../...../.#..."));
+
+        // Survival: an item and some covers missing, then the rest
+        command("gamemode survival");
+        buildWall(5, Direction.SOUTH);
+        carry(blueprint(), ItemStack.EMPTY);
+        give(SLOT_COVER, 10, "minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:redstone", 1);
+        click();
+        check("walls: a missing item's crafter is not covered (" + wall() + " " + covers() + ")",
+                message().contains("1x Iron Ingot") && wall().equals("...../...../.CCC./.C.C./.CRC.")
+                        && covers().chars().filter(c -> c == '#').count() == 10 && covers().charAt(20) == '.'
+                        && count(SLOT_COVER) == 0);
+        give(SLOT_COVER, 10, "minecraft:iron_ingot", 1);
+        click();
+        check("walls: the next click adds the rest, at the bottom, centred (" + wall() + " " + covers() + ")",
+                wall().equals("...../...../.CCC./.CIC./.CRC.") && covers().equals("#####/#####/#...#/#...#/#...#")
+                        && count(SLOT_COVER) == 4);
+        click();
+        check("walls: already filled is explained (" + message() + ")", message().contains("already in the crafters"));
+        setPinned(GENERATOR);
+        click();
+        check("walls: other items in the way are explained (" + message() + ")",
+                message().contains("in the way") && wall().equals("...../...../.CCC./.CIC./.CRC."));
+
+        // Six covers in the way of a recipe that leaves four crafters empty. One brass ingot and the precision mechanism
+        // are missing, and there is an unrelated tool in the hand.
+        buildWall(5, Direction.SOUTH);
+        for (int[] inTheWay : new int[][] {{1, 0}, {2, 0}, {3, 0}, {1, 1}, {2, 1}, {2, 3}}) {
+            cover(inTheWay[0], inTheWay[1]);
+        }
+        carry(new ItemStack(Items.IRON_PICKAXE), blueprint());
+        give("create:brass_ingot", 5, "create:electron_tube", 1, "create:brass_casing", 5, "minecraft:packed_ice", 1,
+                "create:fluid_pipe", 2, "create:mechanical_drill", 1, "minecraft:magma_block", 1, "create:cogwheel", 2,
+                "create:large_cogwheel", 1);
+        click();
+        String missing = message();
+        check("walls: names what is missing and puts in the rest (" + missing + ")", missing.contains("1x Brass Ingot")
+                && missing.contains("1x Precision Mechanism") && items() == 19);
+        check("walls: covers in the way move to unused crafters, the others to the inventory (" + covers() + ")",
+                covers().equals(GENERATOR_COVERS) && count(SLOT_COVER) == 2);
+        check("walls: leaves the tool in the hand", fromClient(() -> mc.player.getMainHandItem().is(Items.IRON_PICKAXE)));
+        shot("21_fill_missing");
+
+        // Holding the button must not take anything back out
+        carry(ItemStack.EMPTY, blueprint());
+        give("create:brass_ingot", 1, "create:precision_mechanism", 3);
+        clickAndHold();
+        check("walls: holding the button counts as one click (" + wall() + ")", wall().equals(GENERATOR_WALL));
+        check("walls: takes only what is needed",
+                count("create:brass_ingot") == 0 && count("create:precision_mechanism") == 2);
+    }
+
+    /** Hanging the blueprint on a wall and taking it back: another size on every side of a block of stone. */
+    private void hang() {
+        setPinned(GENERATOR);
+        command("fill 18 -60 -2 22 -56 2 minecraft:stone");
+        ItemStack named = blueprint();
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Marked"));
+        carry(named, ItemStack.EMPTY);
+        faceStone(Direction.SOUTH);
+        raise(true);
+        check("hang: plain right-click at a wall still raises the board",
+                hung() == 0 && fromClient(() -> mc.player.isUsingItem()));
+        raise(false);
+        client(() -> mc.options.keyShift.setDown(true));
+        ticks(3);
+        clickAndHold();
+        client(() -> mc.options.keyShift.setDown(false));
+        ticks(3);
+        check("hang: sneak and right-click hangs it, holding the button doesn't take it down", hung() == 1 && !carriesBlueprint());
+        shot("30_hung_5x5");
+        click();
+        check("hang: right-click takes it back into the hand, name included", hung() == 0
+                && fromServer(player -> player.getMainHandItem().getHoverName().getString().equals("Marked")));
+
+        carry(blueprint(BlueprintSize.SEVEN), ItemStack.EMPTY);
+        faceStone(Direction.EAST);
+        sneakClick();
+        carry(new ItemStack(Items.IRON_PICKAXE), ItemStack.EMPTY);
+        boolean hungEast = hung() == 1;
+        shot("31_hung_7x7");
+        click();
+        check("hang: goes to the inventory when the hand is full, as the same size",
+                hungEast && hung() == 0 && count("mechanical_crafter_preview:mechanical_crafter_blueprint_7x7") == 1);
+
+        carry(ItemStack.EMPTY, blueprint(BlueprintSize.THREE));
+        faceStone(Direction.NORTH);
+        sneakClick();
+        check("hang: works from the offhand", hung() == 1 && !carriesBlueprint());
+        server(player -> {
+            for (int i = 0; i < 36; i++) {
+                player.getInventory().setItem(i, new ItemStack(Items.IRON_PICKAXE));
+            }
+        });
+        click();
+        check("hang: dropped when there is no space", hung() == 0 && !carriesBlueprint() && blueprintLyingAround());
+        command("kill @e[type=item]");
+
+        carry(blueprint(BlueprintSize.NINE), ItemStack.EMPTY);
+        faceStone(Direction.WEST);
+        sneakClick();
+        boolean hungWest = hung() == 1;
+        shot("32_hung_9x9");
+        command("setblock 18 -59 0 minecraft:air");
+        fastForward(10_000, () -> hung() == 0);
+        check("hang: falls off when the wall is gone",
+                hungWest && hung() == 0 && (blueprintLyingAround() || carriesBlueprint()));
+        command("setblock 18 -59 0 minecraft:stone");
+        command("kill @e[type=item]");
+
+        carry(blueprint(), ItemStack.EMPTY);
+        stand(0.5, 3.0);
+        sneakClick();
+        check("hang: not on a crafter", hung() == 0 && carriesBlueprint() && crafterItem().isEmpty());
+    }
+
+    /** What must survive death, changing dimension and relogging. */
+    private void persistence() {
+        command("fill 18 -60 -2 22 -56 2 minecraft:stone");
+        command("time set midnight");
+        setPinned(null);
+        carry(blueprint(), ItemStack.EMPTY);
+        faceStone(Direction.SOUTH);
+        sneakClick();
+        ticks(5);
+        shot("40_hung_night_nothing_pinned");
+        setPinned(GENERATOR);
+        ticks(5);
+        shot("41_hung_night");
+
+        var before = fromClient(() -> mc.player);
+        command("kill @s");
+        waitFor("respawning", () -> fromClient(() -> mc.player != null && mc.player != before && mc.player.isAlive()
+                && mc.screen == null));
+        ticks(10);
+        check("persistence: pin survives death", GENERATOR.equals(pinned()));
+        command("execute in minecraft:the_nether run tp @s 0 100 0");
+        waitForDimension(Level.NETHER);
+        check("persistence: pin survives changing dimension", GENERATOR.equals(pinned()));
+        command("execute in minecraft:overworld run tp @s 20.5 -60 5.5 180 0");
+        waitForDimension(Level.OVERWORLD);
+
+        client(() -> {
+            mc.level.disconnect();
+            mc.disconnect(new TitleScreen());
+        });
+        waitFor("leaving the world", () -> fromClient(() -> mc.getSingleplayerServer() == null));
+        client(() -> mc.createWorldOpenFlows().openWorld(WORLD, () -> {}));
+        waitForWorld();
+        check("persistence: pin survives relogging", GENERATOR.equals(pinned()));
+        check("persistence: still on the wall after relogging", hung() == 1);
+    }
 
     /** Pictures for the mod's page, with real recipes from Create Cobblestone and Create: More Propulsion. */
     private void photos() {
@@ -328,12 +566,12 @@ public class AutoTest {
 
         // The largest blueprint, from far enough away to see the whole wall
         setPinned("morepropulsion:mechanical_crafting/monstrous_turbine");
-        sizedWall(9);
-        command("fill 57 -60 -1 71 -50 -1 minecraft:spruce_planks");
+        buildWall(9, Direction.SOUTH);
+        command("fill 35 -60 -1 49 -50 -1 minecraft:spruce_planks");
         carry(blueprint(BlueprintSize.NINE), ItemStack.EMPTY);
         click();
-        check("photos: 9x9 wall is filled (" + sizedItems(9) + " items)", sizedItems(9) == 57);
-        command("tp @s 66.0 -60 12.0 180 0");
+        check("photos: 9x9 wall is filled (" + items() + " items)", items() == 57);
+        command("tp @s 44.0 -60 12.0 180 0");
         sleep(1000);
         raise(true);
         sleep(1000);
@@ -367,9 +605,8 @@ public class AutoTest {
 
     /** Crafters holding the pinned recipe, with a wooden wall behind them. */
     private void fillForPhoto(String expected) {
-        connectedWall();
+        buildWall(5, Direction.SOUTH);
         command("fill 36 -60 -1 48 -55 -1 minecraft:spruce_planks");
-        faceWall();
         carry(blueprint(), ItemStack.EMPTY);
         click();
         check("photos: crafters are filled (" + wall() + ")", wall().equals(expected));
@@ -386,502 +623,16 @@ public class AutoTest {
         raise(false);
     }
 
-    /** Hanging the blueprint on a wall and taking it back. */
-    private void hangOnWall() {
-        setPinned("mechanical_crafter_preview_devtest:generator");
-        command("fill 18 -60 0 22 -56 0 minecraft:stone");
-        ItemStack named = blueprint();
-        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                net.minecraft.network.chat.Component.literal("Marked"));
-        carry(named, ItemStack.EMPTY);
-        stand(20.5, 3.0);
-        sleep(500);
-        raise(true);
-        check("hang: plain right-click at a wall still raises the board",
-                hung() == 0 && fromClient(() -> mc.player.isUsingItem()));
-        raise(false);
-
-        // Holding the button must not take it down again
-        client(() -> mc.options.keyShift.setDown(true));
-        sleep(300);
-        client(() -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
-        raise(true);
-        sleep(800);
-        check("hang: sneak and right-click hangs it", hung() == 1 && !carriesBlueprint());
-        raise(false);
-        client(() -> mc.options.keyShift.setDown(false));
-        sleep(500);
-        shot("25_hung");
-        click();
-        check("hang: right-click takes it back into the hand, name included", hung() == 0
-                && fromServer(player -> player.getMainHandItem().getHoverName().getString().equals("Marked")));
-
-        // Hand full, then no space at all
-        sneakClick();
-        carry(new ItemStack(Items.IRON_PICKAXE), ItemStack.EMPTY);
-        click();
-        check("hang: goes to the inventory when the hand is full", hung() == 0 && carriesBlueprint());
-        carry(ItemStack.EMPTY, blueprint());
-        sneakClick();
-        check("hang: works from the offhand", hung() == 1 && !carriesBlueprint());
-        server(player -> {
-            for (int i = 0; i < 36; i++) {
-                player.getInventory().setItem(i, new ItemStack(Items.IRON_PICKAXE));
-            }
-        });
-        sleep(300);
-        click();
-        check("hang: dropped when there is no space (" + hung() + " hung, " + (carriesBlueprint() ? "" : "not ")
-                + "carried, dropped: " + fromServer(player -> player.serverLevel().getEntities(
-                        net.minecraft.world.entity.EntityType.ITEM, entity -> true).toString()) + ")",
-                hung() == 0 && !carriesBlueprint() && blueprintLyingAround());
-        command("kill @e[type=item]");
-
-        carry(blueprint(), ItemStack.EMPTY);
-        sneakClick();
-        check("hang: on the wall before it is removed", hung() == 1);
-        command("setblock 20 -59 0 minecraft:air");
-        sleep(6000);
-        check("hang: falls off when the wall is gone", hung() == 0 && (blueprintLyingAround() || carriesBlueprint()));
-        command("setblock 20 -59 0 minecraft:stone");
-        command("kill @e[type=item]");
-
-        carry(blueprint(), ItemStack.EMPTY);
-        stand(0.5, 3.0);
-        sleep(500);
-        sneakClick();
-        check("hang: not on a crafter", hung() == 0 && carriesBlueprint() && crafterItem().isEmpty());
-
-        command("fill 28 -60 -2 32 -56 2 minecraft:stone");
-        for (Direction facing : Direction.Plane.HORIZONTAL) {
-            carry(blueprint(), ItemStack.EMPTY);
-            command("tp @s " + (30.5 + 4.5 * facing.getStepX()) + " -60 " + (0.5 + 4.5 * facing.getStepZ()) + " "
-                    + facing.getOpposite().toYRot() + " 0");
-            sleep(500);
-            sneakClick();
-            check("hang: on a wall facing " + facing, hung() == 1);
-            shot("26_hung_" + facing);
-            click();
-        }
-
-        carry(blueprint(), ItemStack.EMPTY);
-        command("time set midnight");
-        stand(20.5, 3.0);
-        sleep(500);
-        sneakClick();
-        sleep(1000);
-        shot("27_hung_night");
-        setPinned(null);
-        shot("28_hung_nothing_pinned");
-        relog();
-        check("hang: still on the wall after relogging", hung() == 1);
-    }
-
-    /** Every blueprint: making it, what it shows, and filling a wall of its size. */
-    private void sizes() {
-        String[] recipes = {"minecraft:piston", "mechanical_crafter_preview_devtest:generator",
-                "mechanical_crafter_preview_devtest:large_generator", "mechanical_crafter_preview_devtest:giant_wheel"};
-        BlueprintSize[] sizes = BlueprintSize.values();
-        String[] metals = {"minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:diamond"};
-        for (int i = 0; i < metals.length; i++) {
-            ItemStack corner = stack(metals[i], 1);
-            ItemStack none = ItemStack.EMPTY;
-            ItemStack before = blueprint(sizes[i]);
-            BlueprintSize after = sizes[i + 1];
-            check("sizes: " + after.label() + " is made from " + sizes[i].label() + " and 4 " + metals[i]
-                    + ", but not in crafters", fromServer(player -> {
-                var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3,
-                        List.of(corner, none, corner, none, before, none, corner, none, corner));
-                return player.server.getRecipeManager()
-                        .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, player.level())
-                        .filter(r -> r.value().assemble(input, player.registryAccess()).is(MechanicalCrafterPreview.blueprint(after)))
-                        .filter(r -> !com.simibubi.create.content.kinetics.crafter.RecipeGridHandler.isRecipeAllowed(r, input))
-                        .isPresent();
-            }));
-        }
-
-        carry(blueprint(sizes[0]), blueprint(sizes[1]));
-        server(player -> {
-            player.getInventory().setItem(1, blueprint(sizes[2]));
-            player.getInventory().setItem(2, blueprint(sizes[3]));
-        });
-        client(() -> mc.setScreen(new InventoryScreen(mc.player)));
-        sleep(800);
-        shot("30_inventory");
-        closeScreens();
-
-        for (int i = 0; i < sizes.length; i++) {
-            BlueprintSize size = sizes[i];
-            stand(0.5, 5.5);
-            if (i > 1) {
-                setPinned(null);
-                pin("create:mechanical_crafting", recipes[i], "31_jei_" + size.label());
-                check("sizes: the button pins a " + size.label() + " recipe", recipes[i].equals(pinned()));
-                closeScreens();
-            } else {
-                setPinned(recipes[i]);
-            }
-            carry(ItemStack.EMPTY, blueprint(size));
-            sleep(800);
-            shot("32_rest_" + size.label());
-            raise(true);
-            shot("33_raised_" + size.label());
-            raise(false);
-
-            // The next smaller blueprint says so, and leaves the crafters alone
-            sizedWall(size.cells);
-            if (i > 0) {
-                carry(blueprint(sizes[i - 1]), ItemStack.EMPTY);
-                click();
-                check("sizes: " + sizes[i - 1].label() + " is too small (" + message() + ")",
-                        message().contains("needs a " + size.label() + " blueprint") && sizedItems(size.cells) == 0);
-                command("tp @s ~ ~ 7.5");
-                raise(true);
-                shot("34_too_small_" + sizes[i - 1].label());
-                raise(false);
-                command("tp @s ~ ~ 3.0");
-            }
-
-            // With one in each hand, the larger one counts. Creative mode needs one cover.
-            command("gamemode creative");
-            carry(blueprint(sizes[Math.max(i - 1, 0)]), blueprint(size));
-            give(SLOT_COVER, 1);
-            click();
-            sleep(500);
-            check("sizes: " + size.label() + " wall is filled and covered (" + message() + ")", isShown(recipes[i], size));
-            shot("35_filled_" + size.label());
-            String result = fromServer(player -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.level()
-                    .getRecipeManager().byKey(ResourceLocation.parse(recipes[pinIndex(recipes, player)])).orElseThrow().value()
-                    .getResultItem(player.registryAccess()).getItem()).toString());
-            command("setblock " + (60 + size.cells) + " -58 -1 create:creative_motor[facing=south]{ScrollValue:256}");
-            command("setblock " + (60 + size.cells) + " -58 0 create:cogwheel[axis=z]");
-            sleep(1500);
-            command("setblock 60 -58 -1 minecraft:redstone_block");
-            check("sizes: " + size.label() + " wall makes " + result, crafted(result));
-            command("gamemode survival");
-        }
-
-        // A wall larger than the blueprint gets the items, but no covers
-        sizedWall(5);
-        setPinned(recipes[0]);
-        carry(blueprint(BlueprintSize.THREE), ItemStack.EMPTY);
-        give(SLOT_COVER, 20, "minecraft:oak_planks", 3, "minecraft:cobblestone", 4, "minecraft:iron_ingot", 1, "minecraft:redstone", 1);
-        click();
-        check("sizes: 3x3 on a 5x5 wall fills in without covers", sizedItems(5) == 9 && count(SLOT_COVER) == 20);
-
-        // On a wall, and seen by others
-        command("fill 18 -60 0 22 -56 0 minecraft:stone");
-        setPinned(recipes[3]);
-        stand(20.5, 3.0);
-        for (BlueprintSize size : List.of(BlueprintSize.SEVEN, BlueprintSize.NINE)) {
-            carry(blueprint(size), ItemStack.EMPTY);
-            sneakClick();
-            sleep(500);
-            shot("36_hung_" + size.label());
-            click();
-            check("sizes: " + size.label() + " comes back off the wall as itself", hung() == 0
-                    && fromServer(player -> player.getMainHandItem().is(MechanicalCrafterPreview.blueprint(size))));
-        }
-        client(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-        sleep(500);
-        shot("37_third_person_9x9");
-        client(() -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-    }
-
-    private static int pinIndex(String[] recipes, ServerPlayer player) {
-        return List.of(recipes).indexOf(MechanicalCrafterPreview.pinnedRecipe(player).orElseThrow().toString());
-    }
-
-    /** A connected square wall facing south, its bottom left crafter at x 60, with the player in front of it. */
-    private void sizedWall(int cells) {
-        command("fill 58 -60 -2 74 -48 4 minecraft:air");
-        command("kill @e[type=item]");
-        command("fill 60 -59 0 " + (59 + cells) + " " + (-61 + cells) + " 0 create:mechanical_crafter[facing=south,pointing=down]");
-        command("fill 60 -60 0 " + (59 + cells) + " -60 0 create:mechanical_crafter[facing=south,pointing=right]");
-        command("tp @s " + (60 + cells / 2 + 0.5) + " -60 3.0 180 0");
-        sleep(1000);
-    }
-
-    private static BlockPos sizedPos(int cells, int i) {
-        return new BlockPos(60 + i % cells, -61 + cells - i / cells, 0);
-    }
-
-    private int sizedItems(int cells) {
-        return fromServer(player -> (int) java.util.stream.IntStream.range(0, cells * cells).filter(i -> !player.serverLevel()
-                .getCapability(Capabilities.ItemHandler.BLOCK, sizedPos(cells, i), null).getStackInSlot(0).isEmpty()).count());
-    }
-
-    /** Whether every crafter has the item that the blueprint shows there, and a cover where it shows none. */
-    private boolean isShown(String recipe, BlueprintSize size) {
-        return fromServer(player -> {
-            var grid = com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid.of(
-                    player.level().getRecipeManager().byKey(ResourceLocation.parse(recipe)).orElseThrow().value(), size,
-                    player.registryAccess()).orElseThrow();
-            return java.util.stream.IntStream.range(0, size.cells * size.cells).allMatch(i -> {
-                BlockPos pos = sizedPos(size.cells, i);
-                ItemStack item = player.serverLevel().getCapability(Capabilities.ItemHandler.BLOCK, pos, null).getStackInSlot(0);
-                boolean covered = player.serverLevel().getBlockEntity(pos).saveWithoutMetadata(player.registryAccess())
-                        .getBoolean("Cover");
-                return grid.slots().get(i).test(item) && covered == grid.slots().get(i).isEmpty();
-            });
-        });
-    }
-
-    private void relog() {
-
-        client(() -> {
-            mc.level.disconnect();
-            mc.disconnect(new TitleScreen());
-        });
-        sleep(3000);
-        client(() -> mc.createWorldOpenFlows().openWorld(WORLD, () -> {}));
-        waitForWorld();
-    }
-
-    private void sneakClick() {
-        client(() -> mc.options.keyShift.setDown(true));
-        sleep(300);
-        click();
-        client(() -> mc.options.keyShift.setDown(false));
-        sleep(300);
-    }
-
-    private int hung() {
-        return fromServer(player -> player.serverLevel().getEntities(
-                MechanicalCrafterPreview.HANGING_BLUEPRINT.get(), entity -> true).size());
-    }
-
-    private boolean carriesBlueprint() {
-        return fromServer(player -> player.getInventory().contains(AutoTest::isBlueprint));
-    }
-
-    private boolean blueprintLyingAround() {
-        return fromServer(player -> player.serverLevel().getEntities(net.minecraft.world.entity.EntityType.ITEM,
-                entity -> isBlueprint(entity.getItem())).size() == 1);
-    }
-
-    /** A 5x5 wall that is connected like in a real base: down every column, then along the bottom row. */
-    private void fillCrafters() {
-        String generator = "mechanical_crafter_preview_devtest:generator";
-        command("gamerule doTileDrops false");
-        connectedWall();
-        faceWall();
-        sleep(1500);
-
-        carry(blueprint(), ItemStack.EMPTY);
-        setPinned(null);
-        click();
-        check("fill: nothing pinned is explained", message().contains("Pin a Mechanical Crafter recipe"));
-
-        // Everything except the precision mechanism and one brass ingot, with an unrelated tool in hand
-        setPinned(generator);
-        carry(new ItemStack(Items.IRON_PICKAXE), blueprint());
-        give("create:brass_ingot", 5, "create:electron_tube", 1, "create:brass_casing", 5, "minecraft:packed_ice", 1,
-                "create:fluid_pipe", 2, "create:mechanical_drill", 1, "minecraft:magma_block", 1, "create:cogwheel", 2,
-                "create:large_cogwheel", 1);
-        click();
-        String missing = message();
-        check("fill: names what is missing (" + missing + ")", missing.contains("1x Brass Ingot")
-                && missing.contains("1x Precision Mechanism"));
-        check("fill: puts in the rest", wall().chars().filter(c -> c != '.' && c != '/').count() == 19);
-        check("fill: leaves the tool in the hand", fromClient(() -> mc.player.getMainHandItem().is(Items.IRON_PICKAXE)));
-        shot("23_fill_missing");
-
-        // Clicking again adds the rest. Holding the button must not take anything back out.
-        carry(ItemStack.EMPTY, blueprint());
-        server(player -> player.getInventory().setItem(9, stack("create:brass_ingot", 1)));
-        server(player -> player.getInventory().setItem(10, stack("create:precision_mechanism", 3)));
-        sleep(300);
-        client(() -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
-        raise(true);
-        sleep(800);
-        raise(false);
-        String filled = wall();
-        check("fill: every item is in its place (" + filled + ")", filled.equals(GENERATOR_WALL));
-        check("fill: takes only what is needed", fromServer(player -> player.getInventory().getItem(9).isEmpty()
-                && player.getInventory().getItem(10).getCount() == 2));
-        shot("24_filled");
-
-        // Real power, then a redstone signal, because the recipe leaves crafters empty
-        command("setblock 45 -58 -1 create:creative_motor[facing=south]{ScrollValue:256}");
-        command("setblock 45 -58 0 create:cogwheel[axis=z]");
-        sleep(1500);
-        command("setblock 42 -58 -1 minecraft:redstone_block");
-        sleep(700);
-        carry(new ItemStack(Items.IRON_PICKAXE), blueprint());
-        click();
-        check("fill: running crafters are left alone (" + message() + ")", message().contains("still working"));
-        check("fill: the crafters make the recipe", crafted("create:mechanical_pump"));
-        command("kill @e[type=item]");
-
-        // A smaller recipe goes at the bottom, centred, like on the board
-        connectedWall();
-        setPinned("minecraft:piston");
-        carry(blueprint(), ItemStack.EMPTY);
-        give("minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:iron_ingot", 1, "minecraft:redstone", 1);
-        click();
-        check("fill: small recipe is at the bottom, centred (" + wall() + ")",
-                wall().equals("...../...../.CCC./.CIC./.CRC."));
-        click();
-        check("fill: already filled is explained", message().contains("already in the crafters"));
-
-        // One that can't be centred exactly goes left
-        connectedWall();
-        setPinned("mechanical_crafter_preview_devtest:planks_even");
-        carry(blueprint(), ItemStack.EMPTY);
-        give("minecraft:oak_planks", 4, "minecraft:white_wool", 2, "minecraft:shield", 1, "minecraft:chest", 1);
-        click();
-        check("fill: even recipe is at the bottom, left (" + wall() + ")",
-                wall().equals("...../...../...../OWWO./SOOC."));
-
-        // Something else in the wall
-        connectedWall();
-        setPinned(generator);
-        server(player -> player.serverLevel().getCapability(Capabilities.ItemHandler.BLOCK, new BlockPos(40, -56, 0), null)
-                .insertItem(0, new ItemStack(Items.DIRT), false));
-        carry(blueprint(), ItemStack.EMPTY);
-        give("create:brass_ingot", 6);
-        click();
-        check("fill: other items in the way are explained", message().contains("in the way")
-                && wall().equals("D..../...../...../...../....."));
-
-        // Slot covers: one where an item goes, then on every crafter the recipe leaves empty, which starts the craft by itself
-        connectedWall();
-        carry(blueprint(), ItemStack.EMPTY);
-        cover(2, 3);
-        click();
-        check("cover: one in the way moves to an unused crafter, even with items missing (" + covers() + ")",
-                message().contains("Missing") && wall().equals(EMPTY_WALL) && count(SLOT_COVER) == 0
-                        && covers().replace("#", "").length() == covers().length() - 1 && covers().charAt(20) == '.');
-        connectedWall();
-        for (int[] corner : new int[][] {{0, 0}, {4, 0}, {0, 4}, {4, 4}}) {
-            cover(corner[0], corner[1]);
-        }
-        command("setblock 45 -58 -1 create:creative_motor[facing=south]{ScrollValue:256}");
-        command("setblock 45 -58 0 create:cogwheel[axis=z]");
-        sleep(1500);
-        command("gamemode creative");
-        sleep(300);
-        click();
-        check("fill: covered crafters craft without redstone", crafted("create:mechanical_pump"));
-
-        slotCovers(generator);
-
-        // Creative mode without any items, on walls facing every way
-        for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.WEST, Direction.SOUTH)) {
-            wallFacing = facing;
-            connectedWall();
-            faceWall();
-            carry(blueprint(), ItemStack.EMPTY);
-            sleep(700);
-            click();
-            check("fill: creative, wall facing " + facing + " (" + wall() + ")", wall().equals(GENERATOR_WALL));
-        }
-        command("gamemode survival");
-
-        // The first wall is five separate columns
-        stand(0.5, 3.0);
-        sleep(500);
-        click();
-        check("fill: too few connected crafters is explained", message().contains("does not fit"));
-        command("tp @s 0.5 -60 5.5 180 0");
-        carry(ItemStack.EMPTY, blueprint());
-    }
-
-    /** Slot covers from the inventory go on the crafters the recipe leaves empty. */
-    private void slotCovers(String generator) {
-        command("gamemode survival");
-        connectedWall();
-        setPinned("minecraft:piston");
-        carry(blueprint(), ItemStack.EMPTY);
-        give(SLOT_COVER, 10, "minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:redstone", 1);
-        click();
-        check("cover: missing items are not covered, as many covers as carried (" + covers() + ")",
-                message().contains("1x Iron Ingot") && wall().equals("...../...../.CCC./.C.C./.CRC.")
-                        && covers().chars().filter(c -> c == '#').count() == 10 && covers().charAt(20) == '.'
-                        && count(SLOT_COVER) == 0);
-        give(SLOT_COVER, 10, "minecraft:iron_ingot", 1);
-        click();
-        check("cover: the next click adds the rest (" + covers() + ")",
-                wall().equals("...../...../.CCC./.CIC./.CRC.") && covers().equals("#####/#####/#...#/#...#/#...#")
-                        && count(SLOT_COVER) == 4);
-        shot("29_covered");
-
-        // Items first, covers later
-        connectedWall();
-        carry(blueprint(), ItemStack.EMPTY);
-        give("minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:iron_ingot", 1, "minecraft:redstone", 1);
-        click();
-        check("cover: none without covers in the inventory", covers().equals(EMPTY_WALL));
-        give(SLOT_COVER, 16);
-        click();
-        check("cover: added to a wall that already has its items",
-                covers().equals("#####/#####/#...#/#...#/#...#") && count(SLOT_COVER) == 0);
-
-        // Another recipe that needs most of the covered crafters
-        connectedWall();
-        for (int i = 0; i < 25; i++) {
-            if (i / 5 < 2 || i % 5 == 0 || i % 5 == 4) {
-                cover(i % 5, i / 5);
-            }
-        }
-        setPinned(generator);
-        carry(blueprint(), ItemStack.EMPTY);
-        give("create:brass_ingot", 6, "create:electron_tube", 1, "create:brass_casing", 5, "minecraft:packed_ice", 1,
-                "create:fluid_pipe", 2, "create:mechanical_drill", 1, "minecraft:magma_block", 1, "create:cogwheel", 2,
-                "create:large_cogwheel", 1, "create:precision_mechanism", 1);
-        click();
-        check("cover: those in the way of another recipe go back to the inventory (" + wall() + " " + covers() + ")",
-                wall().equals(GENERATOR_WALL) && covers().equals("#...#/...../...../...../#...#") && count(SLOT_COVER) == 12);
-
-        // With power, the covered wall starts by itself. The covers stay on for the next round.
-        connectedWall();
-        setPinned(generator);
-        command("setblock 45 -58 -1 create:creative_motor[facing=south]{ScrollValue:256}");
-        command("setblock 45 -58 0 create:cogwheel[axis=z]");
-        sleep(1500);
-        command("gamemode creative");
-        carry(blueprint(), stack(SLOT_COVER, 1));
-        click();
-        check("cover: creative needs just one, and the crafters start without redstone",
-                crafted("create:mechanical_pump") && count(SLOT_COVER) == 1);
-        check("cover: covers stay on after crafting (" + covers() + ")", covers().equals("#...#/...../...../...../#...#"));
-
-        // One column more than the blueprint shows
-        sixWideWall();
-        setPinned("minecraft:piston");
-        click();
-        check("cover: walls bigger than 5x5 get items but no covers (" + wall() + ")",
-                !wall().equals(EMPTY_WALL) && covers().equals(EMPTY_WALL));
-        sixWideWall();
-        cover(0, 4);
-        click();
-        check("cover: bigger walls use a place without covers if there is one (" + wall() + " " + covers() + ")",
-                wall().equals("...../...../.OOO./.CIC./.CRC.") && covers().equals("...../...../...../...../#...."));
-        setPinned(generator);
-    }
-
-    private void sixWideWall() {
-        connectedWall();
-        command("fill 39 -59 0 39 -56 0 create:mechanical_crafter[facing=south,pointing=down]");
-        command("setblock 39 -60 0 create:mechanical_crafter[facing=south,pointing=right]");
-        sleep(700);
-    }
-
-    /** Run inside a copy of the modpack: its own recipes, pinned with the button in JEI. */
-    private void packRecipes() {
-        connectedWall();
-        faceWall();
+    /** Run inside a copy of the modpack: its own recipes, one from each tab in JEI. */
+    private void pack() {
         command("gamemode creative");
         pinAndFill("create:automatic_shaped", "kubejs:sophisticatedbackpacks/diamond_backpack", "p1_diamond_backpack");
         pinAndFill("create:mechanical_crafting", "kubejs:mechanical_crafting/custom/createsifter/sifter", "p2_sifter");
-        pinAndFill("create:mechanical_crafting", CRUSHING_WHEEL, "p3_crushing_wheel");
-        pinAndFill("create:automatic_shaped", "kubejs:sophisticatedbackpacks/gold_backpack", "p4_gold_backpack");
 
         // The backpack being upgraded must be the one the player carries
-        connectedWall();
-        command("setblock 45 -58 -1 create:creative_motor[facing=south]{ScrollValue:256}");
-        command("setblock 45 -58 0 create:cogwheel[axis=z]");
+        setPinned("kubejs:sophisticatedbackpacks/gold_backpack");
+        buildWall(5, Direction.SOUTH);
+        power();
         carry(ItemStack.EMPTY, blueprint());
         server(player -> {
             ItemStack backpack = stack("sophisticatedbackpacks:iron_backpack", 1);
@@ -889,16 +640,31 @@ public class AutoTest {
                     net.minecraft.network.chat.Component.literal("Marked"));
             player.getInventory().setItem(9, backpack);
         });
-        sleep(1000);
         click();
-        command("setblock 42 -58 -1 minecraft:redstone_block");
+        redstone();
         check("pack: gold backpack is crafted", crafted("sophisticatedbackpacks:gold_backpack"));
         check("pack: from the backpack the player carried", fromServer(player -> dropped(player)
                 .anyMatch(item -> item.getHoverName().getString().equals("Marked"))));
         command("time set midnight");
-        sleep(1500);
-        shot("p5_night");
+        ticks(20);
+        shot("p3_night");
         backpacks();
+    }
+
+    private void pinAndFill(String category, String recipe, String name) {
+        buildWall(5, Direction.SOUTH);
+        carry(ItemStack.EMPTY, blueprint());
+        setPinned(null);
+        pin(category, recipe, name + "_jei");
+        check("pack: button pins " + recipe, recipe.equals(pinned()));
+        closeScreens();
+        command("tp @s 42.5 -60 7.5 180 0");
+        raise(true);
+        shot(name + "_raised");
+        raise(false);
+        command("tp @s 42.5 -60 3.0 180 0");
+        click();
+        check("pack: fills " + recipe + " (" + wall() + ")", isShown(recipe, BlueprintSize.FIVE, false) && items() > 0);
     }
 
     /** Items and slot covers from the backpack that Sophisticated Backpacks' own key would open. */
@@ -906,7 +672,7 @@ public class AutoTest {
         String full = "...../...../.CCC./.CIC./.CRC.";
         String covered = "#####/#####/#...#/#...#/#...#";
         command("gamemode survival");
-        connectedWall();
+        buildWall(5, Direction.SOUTH);
         setPinned("minecraft:piston");
         carry(blueprint(), ItemStack.EMPTY);
         give("minecraft:cherry_planks", 2);
@@ -915,7 +681,6 @@ public class AutoTest {
                     "minecraft:iron_ingot", 2, "minecraft:redstone", 1, SLOT_COVER, 20));
             player.getInventory().setItem(10, backpack("minecraft:cherry_planks", 5));
         });
-        sleep(300);
         click();
         check("backpack: fills in items and covers (" + wall() + " " + covers() + ")",
                 wall().equals(full) && covers().equals(covered));
@@ -925,12 +690,11 @@ public class AutoTest {
                 && packed(9, SLOT_COVER) == 4 && packed(10, "minecraft:cherry_planks") == 5);
 
         // The second backpack has everything, but the first one is the active one
-        connectedWall();
+        buildWall(5, Direction.SOUTH);
         server(player -> {
             player.getInventory().setItem(9, backpack("minecraft:cobblestone", 4, "minecraft:iron_ingot", 1));
             player.getInventory().setItem(10, backpack("minecraft:cherry_planks", 5, "minecraft:redstone", 1));
         });
-        sleep(300);
         click();
         String missing = message();
         check("backpack: only the active one is used (" + missing + ")", missing.contains("1x Redstone Dust")
@@ -938,10 +702,10 @@ public class AutoTest {
                 && packed(10, "minecraft:cherry_planks") == 5 && packed(10, "minecraft:redstone") == 1);
 
         // Worn on the back, it comes before those in the inventory
-        connectedWall();
+        buildWall(5, Direction.SOUTH);
         carry(blueprint(), ItemStack.EMPTY);
         command("curios replace back 0 @s with sophisticatedbackpacks:backpack");
-        sleep(500);
+        settle();
         server(player -> {
             ItemStack worn = active(player);
             check("backpack: the worn one was equipped", !worn.isEmpty());
@@ -949,18 +713,16 @@ public class AutoTest {
                     "minecraft:redstone", 1);
             player.getInventory().setItem(9, backpack("minecraft:cherry_planks", 5, "minecraft:cobblestone", 9));
         });
-        sleep(300);
         click();
         check("backpack: worn comes first (" + wall() + ")", wall().equals(full)
                 && packed(9, "minecraft:cherry_planks") == 5 && packed(9, "minecraft:cobblestone") == 9);
         command("curios clear @s back");
 
         // Creative mode uses nothing up
-        connectedWall();
+        buildWall(5, Direction.SOUTH);
         command("gamemode creative");
         carry(blueprint(), ItemStack.EMPTY);
         server(player -> player.getInventory().setItem(9, backpack("minecraft:cherry_planks", 1, SLOT_COVER, 1)));
-        sleep(300);
         click();
         check("backpack: creative uses nothing up (" + wall() + " " + covers() + ")", wall().equals(full)
                 && covers().equals(covered) && packed(9, "minecraft:cherry_planks") == 1 && packed(9, SLOT_COVER) == 1);
@@ -968,27 +730,22 @@ public class AutoTest {
 
         // Upgrading a backpack with what is inside it
         String recipe = "kubejs:sophisticatedbackpacks/gold_backpack";
-        connectedWall();
+        buildWall(5, Direction.SOUTH);
         setPinned(recipe);
         carry(blueprint(), ItemStack.EMPTY);
         server(player -> {
             ItemStack iron = stack("sophisticatedbackpacks:iron_backpack", 1);
-            var grid = com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid.of(
-                    player.level().getRecipeManager().byKey(ResourceLocation.parse(recipe)).orElseThrow().value(), BlueprintSize.FIVE,
-                    player.registryAccess()).orElseThrow();
+            var grid = CrafterGrid.of(recipe(player, recipe), BlueprintSize.FIVE, player.registryAccess()).orElseThrow();
             fillBackpack(iron, grid.slots().stream().filter(slot -> !slot.isEmpty() && !slot.test(iron))
-                    .flatMap(slot -> java.util.stream.Stream.of(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .flatMap(slot -> java.util.stream.Stream.of(BuiltInRegistries.ITEM
                             .getKey(slot.getItems()[0].getItem()).toString(), 1)).toArray());
             player.getInventory().setItem(9, iron);
         });
-        sleep(300);
         click();
         check("backpack: goes in after the items inside it (" + wall() + ", " + message() + ")", fromServer(player -> {
-            var grid = com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid.of(
-                    player.level().getRecipeManager().byKey(ResourceLocation.parse(recipe)).orElseThrow().value(), BlueprintSize.FIVE,
-                    player.registryAccess()).orElseThrow();
+            var grid = CrafterGrid.of(recipe(player, recipe), BlueprintSize.FIVE, player.registryAccess()).orElseThrow();
             for (int i = 0; i < 25; i++) {
-                ItemStack item = crafterAt(player, i % 5, i / 5);
+                ItemStack item = crafterAt(player, i);
                 if (!grid.slots().get(i).test(item)) {
                     return false;
                 }
@@ -1019,7 +776,7 @@ public class AutoTest {
     @SuppressWarnings("unchecked")
     private static void fillBackpack(ItemStack backpack, Object... idsAndCounts) {
         // A backpack gets its id when it is first opened, and can't hold anything before that
-        var id = (net.minecraft.core.component.DataComponentType<java.util.UUID>) net.minecraft.core.registries.BuiltInRegistries
+        var id = (net.minecraft.core.component.DataComponentType<java.util.UUID>) BuiltInRegistries
                 .DATA_COMPONENT_TYPE.get(ResourceLocation.parse("sophisticatedcore:storage_uuid"));
         backpack.set(id, java.util.UUID.randomUUID());
         IItemHandler contents = backpack.getCapability(Capabilities.ItemHandler.ITEM);
@@ -1045,46 +802,111 @@ public class AutoTest {
         });
     }
 
-    private void pinAndFill(String category, String recipe, String name) {
-        connectedWall();
-        carry(ItemStack.EMPTY, blueprint());
-        setPinned(null);
-        pin(category, recipe, name + "_jei");
-        check("pack: button pins " + recipe, recipe.equals(pinned()));
-        closeScreens();
-        shot(name + "_rest");
-        command("tp @s 42.5 -60 7.5 180 0");
-        sleep(300);
-        raise(true);
-        sleep(500);
-        shot(name + "_raised");
-        raise(false);
-        faceWall();
-        sleep(500);
-        click();
-        boolean right = fromServer(player -> {
-            var grid = com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid.of(
-                    player.level().getRecipeManager().byKey(ResourceLocation.parse(recipe)).orElseThrow().value(), BlueprintSize.FIVE,
-                    player.registryAccess()).orElseThrow();
-            for (int i = 0; i < 25; i++) {
-                if (!grid.slots().get(i).test(crafterAt(player, i % 5, i / 5))) {
-                    return false;
-                }
-            }
-            return true;
-        });
-        check("pack: fills " + recipe + " (" + wall() + ")", right && !wall().equals(EMPTY_WALL));
+    // --- crafter walls
+
+    /**
+     * A square wall at x 42 that is connected like in a real base: down every column, then along the bottom row. Clears
+     * what was there, and puts the player in front of it.
+     */
+    private void buildWall(int cells, Direction facing) {
+        wallCells = cells;
+        wallFacing = facing;
+        command("fill 36 -60 -6 48 -50 6 minecraft:air");
+        command("kill @e[type=item]");
+        String crafter = " create:mechanical_crafter[facing=" + facing.getName() + ",pointing=";
+        command("fill " + at(wallPos(0, 0)) + " " + at(wallPos(cells - 1, cells - 2)) + crafter + "down]");
+        command("fill " + at(wallPos(0, cells - 1)) + " " + at(wallPos(cells - 1, cells - 1)) + crafter + "right]");
+        command("tp @s " + (42.5 + 2.5 * facing.getStepX()) + " -60 " + (0.5 + 2.5 * facing.getStepZ()) + " "
+                + facing.getOpposite().toYRot() + " 0");
     }
 
+    /** Column and row as seen from the front, from the top left. */
+    private BlockPos wallPos(int column, int row) {
+        return new BlockPos(42, -61 + wallCells - row, 0).relative(wallFacing.getCounterClockWise(), column - wallCells / 2);
+    }
+
+    private static String at(BlockPos pos) {
+        return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+    }
+
+    /** A motor behind a cogwheel, to the right of the wall. */
+    private void power() {
+        BlockPos cogwheel = wallPos(wallCells, wallCells - 3);
+        command("setblock " + at(cogwheel.relative(wallFacing.getOpposite())) + " create:creative_motor[facing="
+                + wallFacing.getName() + "]{ScrollValue:256}");
+        command("setblock " + at(cogwheel) + " create:cogwheel[axis=" + wallFacing.getAxis().getName() + "]");
+        waitFor("the crafters to turn", () -> fromServer(player -> cells().allMatch(i -> player.serverLevel()
+                .getBlockEntity(wallPos(i)) instanceof KineticBlockEntity crafter && crafter.getSpeed() != 0)));
+    }
+
+    private void redstone() {
+        command("setblock " + at(wallPos(wallCells / 2, wallCells - 3).relative(wallFacing.getOpposite()))
+                + " minecraft:redstone_block");
+    }
+
+    private void cover(int column, int row) {
+        command("data merge block " + at(wallPos(column, row)) + " {Cover:1b}");
+    }
+
+    private IntStream cells() {
+        return IntStream.range(0, wallCells * wallCells);
+    }
+
+    private BlockPos wallPos(int cell) {
+        return wallPos(cell % wallCells, cell / wallCells);
+    }
+
+    private ItemStack crafterAt(ServerPlayer player, int cell) {
+        return player.serverLevel().getCapability(Capabilities.ItemHandler.BLOCK, wallPos(cell), null).getStackInSlot(0);
+    }
+
+    private boolean isCovered(ServerPlayer player, int cell) {
+        return player.serverLevel().getBlockEntity(wallPos(cell)).saveWithoutMetadata(player.registryAccess()).getBoolean("Cover");
+    }
+
+    /** First letter of the item in each crafter (its id without namespace), row by row, a dot for empty ones. */
+    private String wall() {
+        return draw((player, cell) -> {
+            ItemStack item = crafterAt(player, cell);
+            return item.isEmpty() ? '.'
+                    : Character.toUpperCase(BuiltInRegistries.ITEM.getKey(item.getItem()).getPath().charAt(0));
+        });
+    }
+
+    /** The wall seen from the front, with # for crafters that have a slot cover. */
+    private String covers() {
+        return draw((player, cell) -> isCovered(player, cell) ? '#' : '.');
+    }
+
+    private String draw(java.util.function.BiFunction<ServerPlayer, Integer, Character> crafter) {
+        return fromServer(player -> {
+            StringBuilder rows = new StringBuilder();
+            cells().forEach(i -> rows.append(i > 0 && i % wallCells == 0 ? "/" : "").append(crafter.apply(player, i)));
+            return rows.toString();
+        });
+    }
+
+    /** How many crafters have an item. */
+    private int items() {
+        return fromServer(player -> (int) cells().filter(i -> !crafterAt(player, i).isEmpty()).count());
+    }
+
+    private static Recipe<?> recipe(ServerPlayer player, String id) {
+        return player.level().getRecipeManager().byKey(ResourceLocation.parse(id)).orElseThrow().value();
+    }
+
+    /** Whether every crafter has the item that the blueprint shows there, and maybe a cover where it shows none. */
+    private boolean isShown(String recipe, BlueprintSize size, boolean covered) {
+        return fromServer(player -> {
+            var slots = CrafterGrid.of(recipe(player, recipe), size, player.registryAccess()).orElseThrow().slots();
+            return cells().allMatch(i -> slots.get(i).test(crafterAt(player, i))
+                    && isCovered(player, i) == (covered && slots.get(i).isEmpty()));
+        });
+    }
+
+    /** Waits until the item lies around. The game may be frozen before. */
     private boolean crafted(String id) {
-        long limit = System.currentTimeMillis() + 40_000;
-        while (System.currentTimeMillis() < limit) {
-            sleep(500);
-            if (fromServer(player -> dropped(player).anyMatch(item -> item.is(stack(id, 1).getItem())))) {
-                return true;
-            }
-        }
-        return false;
+        return fastForward(10_000, () -> fromServer(player -> dropped(player).anyMatch(item -> item.is(stack(id, 1).getItem()))));
     }
 
     /** Items lying around, and those the player already picked up. */
@@ -1094,69 +916,37 @@ public class AutoTest {
                         player.getBoundingBox().inflate(16)).stream().map(entity -> entity.getItem()));
     }
 
-    private void connectedWall() {
-        command("fill 38 -60 -4 46 -56 4 minecraft:air");
-        command("kill @e[type=item]");
-        for (int column = 0; column < 5; column++) {
-            BlockPos top = wallPos(column, 0);
-            String at = top.getX() + " %d " + top.getZ();
-            String crafter = " create:mechanical_crafter[facing=" + wallFacing.getName() + ",pointing=";
-            command("fill " + at.formatted(-59) + " " + at.formatted(-56) + crafter + "down]");
-            command("setblock " + at.formatted(-60) + crafter + "right]");
-        }
-        sleep(700);
+    /** Lets the server run at ten times its speed until something has happened. Returns whether it has. */
+    private boolean fastForward(long timeout, BooleanSupplier until) {
+        command("tick unfreeze");
+        command("tick rate 200");
+        boolean done = poll(timeout, until);
+        command("tick rate 20");
+        return done;
     }
 
-    /** Column and row as seen from the front, from the top left. */
-    private BlockPos wallPos(int column, int row) {
-        return new BlockPos(42, -56 - row, 0).relative(wallFacing.getCounterClockWise(), column - 2);
+    // --- hanging blueprints
+
+    private void faceStone(Direction side) {
+        command("tp @s " + (20.5 + 4.5 * side.getStepX()) + " -60 " + (0.5 + 4.5 * side.getStepZ()) + " "
+                + side.getOpposite().toYRot() + " 0");
     }
 
-    private void faceWall() {
-        command("tp @s " + (42.5 + 2.5 * wallFacing.getStepX()) + " -60 " + (0.5 + 2.5 * wallFacing.getStepZ()) + " "
-                + wallFacing.getOpposite().toYRot() + " 0");
-        sleep(500);
+    private int hung() {
+        return fromServer(player -> player.serverLevel().getEntities(
+                MechanicalCrafterPreview.HANGING_BLUEPRINT.get(), entity -> true).size());
     }
 
-    private void cover(int column, int row) {
-        BlockPos pos = wallPos(column, row);
-        command("data merge block " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " {Cover:1b}");
+    private boolean carriesBlueprint() {
+        return fromServer(player -> player.getInventory().contains(AutoTest::isBlueprint));
     }
 
-    private ItemStack crafterAt(ServerPlayer player, int column, int row) {
-        return player.serverLevel().getCapability(Capabilities.ItemHandler.BLOCK, wallPos(column, row), null).getStackInSlot(0);
+    private boolean blueprintLyingAround() {
+        return fromServer(player -> player.serverLevel().getEntities(net.minecraft.world.entity.EntityType.ITEM,
+                entity -> isBlueprint(entity.getItem())).size() == 1);
     }
 
-    /** The wall seen from the front, with # for crafters that have a slot cover. */
-    private String covers() {
-        return fromServer(player -> {
-            StringBuilder rows = new StringBuilder();
-            for (int i = 0; i < 25; i++) {
-                var crafter = player.serverLevel().getBlockEntity(wallPos(i % 5, i / 5));
-                rows.append(i > 0 && i % 5 == 0 ? "/" : "");
-                rows.append(crafter.saveWithoutMetadata(player.registryAccess()).getBoolean("Cover") ? '#' : '.');
-            }
-            return rows.toString();
-        });
-    }
-
-    private int count(String id) {
-        return fromServer(player -> player.getInventory().countItem(stack(id, 1).getItem()));
-    }
-
-    /** First letter of the item in each crafter (its id without namespace), row by row, a dot for empty ones. */
-    private String wall() {
-        return fromServer(player -> {
-            StringBuilder rows = new StringBuilder();
-            for (int i = 0; i < 25; i++) {
-                ItemStack item = crafterAt(player, i % 5, i / 5);
-                rows.append(i > 0 && i % 5 == 0 ? "/" : "");
-                rows.append(item.isEmpty() ? '.' : Character.toUpperCase(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                        .getKey(item.getItem()).getPath().charAt(0)));
-            }
-            return rows.toString();
-        });
-    }
+    // --- inventory and pin
 
     private void carry(ItemStack mainHand, ItemStack offhand) {
         server(player -> {
@@ -1164,7 +954,6 @@ public class AutoTest {
             player.setItemInHand(InteractionHand.MAIN_HAND, mainHand);
             player.setItemInHand(InteractionHand.OFF_HAND, offhand);
         });
-        sleep(300);
     }
 
     private void give(Object... idsAndCounts) {
@@ -1173,11 +962,26 @@ public class AutoTest {
                 player.getInventory().add(stack((String) idsAndCounts[i], (int) idsAndCounts[i + 1]));
             }
         });
-        sleep(300);
+    }
+
+    private int count(String id) {
+        return fromServer(player -> player.getInventory().countItem(stack(id, 1).getItem()));
     }
 
     private static ItemStack stack(String id, int count) {
-        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)), count);
+        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)), count);
+    }
+
+    private static ItemStack blueprint() {
+        return blueprint(BlueprintSize.FIVE);
+    }
+
+    private static ItemStack blueprint(BlueprintSize size) {
+        return new ItemStack(MechanicalCrafterPreview.blueprint(size));
+    }
+
+    private static boolean isBlueprint(ItemStack stack) {
+        return stack.getItem() instanceof BlueprintItem;
     }
 
     private void setPinned(String recipe) {
@@ -1188,8 +992,13 @@ public class AutoTest {
                 player.setData(MechanicalCrafterPreview.PINNED_RECIPE, ResourceLocation.parse(recipe));
             }
         });
-        sleep(300);
     }
+
+    private String pinned() {
+        return fromClient(() -> MechanicalCrafterPreview.pinnedRecipe(mc.player).map(ResourceLocation::toString).orElse(null));
+    }
+
+    // --- actions
 
     /** The text above the hotbar. */
     private String message() {
@@ -1205,11 +1014,10 @@ public class AutoTest {
         });
     }
 
-
     /** Shows one recipe in JEI and clicks our button, the one right above the bookmark button. */
     private void pin(String category, String recipe, String screenshot) {
         client(() -> showRecipe(category, recipe));
-        sleep(700);
+        ticks(6);
         int[] mouse = fromClient(() -> {
             IRecipeLayoutDrawable<?> layout = DevJeiPlugin.runtime.getRecipesGui().getVisibleRecipeLayouts().getFirst();
             Rect2i area = layout.getSideButtonArea(Integer.getInteger("devtest.buttonIndex", 1));
@@ -1223,7 +1031,7 @@ public class AutoTest {
             double scale = mc.getWindow().getGuiScale();
             org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), mouse[0] * scale, mouse[1] * scale);
         });
-        sleep(500);
+        ticks(4);
         if (screenshot != null) {
             shot(screenshot);
         }
@@ -1231,7 +1039,7 @@ public class AutoTest {
             mouseButton(mouse, 1);
             mouseButton(mouse, 0);
         });
-        sleep(600);
+        roundTrip();
     }
 
     /** JEI only sees clicks that come in through Minecraft's mouse handler, like those of a real mouse. */
@@ -1264,75 +1072,128 @@ public class AutoTest {
         DevJeiPlugin.runtime.getRecipesGui().showRecipes(jeiCategory, found, List.of());
     }
 
+    /** One right-click, once everything before it has reached the client. */
     private void click() {
-        client(() -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
-        sleep(500);
+        waitForNextClick();
+        settle();
+        client(() -> {
+            mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.empty(), false);
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        roundTrip();
+        lastClick = gameTime();
     }
 
+    private void clickAndHold() {
+        waitForNextClick();
+        settle();
+        client(() -> {
+            KeyMapping.click(mc.options.keyUse.getKey());
+            mc.options.keyUse.setDown(true);
+        });
+        ticks(16);
+        client(() -> mc.options.keyUse.setDown(false));
+        roundTrip();
+        lastClick = gameTime();
+    }
+
+    private void sneakClick() {
+        settle();
+        client(() -> mc.options.keyShift.setDown(true));
+        ticks(3);
+        click();
+        client(() -> mc.options.keyShift.setDown(false));
+        ticks(3);
+    }
+
+    /** Not while the game is frozen: its time stands still then. */
+    private void waitForNextClick() {
+        waitFor("the next click", () -> Math.abs(gameTime() - lastClick) >= TICKS_BETWEEN_CLICKS);
+    }
+
+    private long gameTime() {
+        return fromServer(player -> player.server.overworld().getGameTime());
+    }
+
+    /** Holds or releases right-click, and waits until the board has stopped moving. */
     private void raise(boolean down) {
+        settle();
         client(() -> mc.options.keyUse.setDown(down));
-        sleep(700);
-    }
-
-    private double walkDistance() {
-        stand(-20.5, 20.5);
-        sleep(500);
-        Vec3 from = fromClient(() -> mc.player.position());
-        client(() -> mc.options.keyUp.setDown(true));
-        sleep(1500);
-        client(() -> mc.options.keyUp.setDown(false));
-        return fromClient(() -> mc.player.position()).distanceTo(from);
+        ticks(down ? 14 : 4);
     }
 
     private void stand(double x, double z) {
         command("tp @s " + x + " -60 " + z + " 180 0");
-        sleep(300);
     }
 
     private void closeScreens() {
         client(() -> mc.setScreen(null));
-        sleep(400);
+        ticks(2);
     }
 
+    /** What is in the single crafter that the player looks at from (0.5, 3). */
     private ItemStack crafterItem() {
-        return fromServer(player -> {
-            IItemHandler handler = player.serverLevel().getCapability(Capabilities.ItemHandler.BLOCK, lookedAt(player), null);
-            return handler.getStackInSlot(0).copy();
-        });
-    }
-
-    private static BlockPos lookedAt(ServerPlayer player) {
-        // Eyes are 1.62 above the ground at y -60, looking straight ahead
-        return new BlockPos(WALL_CENTER.getX(), player.blockPosition().getY() + 1, WALL_CENTER.getZ());
-    }
-
-    private static ItemStack blueprint() {
-        return new ItemStack(MechanicalCrafterPreview.blueprint(BlueprintSize.FIVE));
-    }
-
-    private static ItemStack blueprint(BlueprintSize size) {
-        return new ItemStack(MechanicalCrafterPreview.blueprint(size));
-    }
-
-    private static boolean isBlueprint(ItemStack stack) {
-        return stack.getItem() instanceof BlueprintItem;
-    }
-
-    private String pinned() {
-        return fromClient(() -> MechanicalCrafterPreview.pinnedRecipe(mc.player).map(ResourceLocation::toString).orElse(null));
+        return fromServer(player -> player.serverLevel()
+                .getCapability(Capabilities.ItemHandler.BLOCK, new BlockPos(0, -59, 0), null).getStackInSlot(0).copy());
     }
 
     // --- plumbing
 
     private void waitForWorld() {
-        long limit = System.currentTimeMillis() + 400_000;
-        while (!fromClient(() -> mc.player != null && mc.level != null && mc.screen == null && DevJeiPlugin.runtime != null)) {
-            if (System.currentTimeMillis() > limit) {
-                throw new IllegalStateException("The world did not load, screen: " + fromClient(() -> mc.screen));
-            }
-            sleep(500);
+        waitFor("the world to load", () -> fromClient(
+                () -> mc.player != null && mc.level != null && mc.screen == null && DevJeiPlugin.runtime != null));
+        ticks(20);
+        lastClick = 0;
+    }
+
+    private void waitForDimension(net.minecraft.resources.ResourceKey<Level> dimension) {
+        waitFor(dimension.location().toString(), () -> fromClient(
+                () -> mc.level != null && mc.level.dimension() == dimension && mc.player != null && mc.screen == null));
+        ticks(10);
+    }
+
+    private static void waitFor(String what, BooleanSupplier condition) {
+        if (!poll(400_000, condition)) {
+            throw new IllegalStateException("Waited too long for " + what);
         }
-        sleep(3000);
+    }
+
+    private static boolean poll(long timeout, BooleanSupplier condition) {
+        long limit = System.currentTimeMillis() + timeout;
+        while (!condition.getAsBoolean()) {
+            if (System.currentTimeMillis() > limit) {
+                return false;
+            }
+            sleep(20);
+        }
+        return true;
+    }
+
+    /** Lets that many ticks pass on the client. */
+    private void ticks(int count) {
+        waitTicks(count, 0);
+    }
+
+    private void waitTicks(int client, int server) {
+        int clientStart = clientTicks;
+        int serverStart = serverTicks;
+        waitFor("ticks", () -> clientTicks - clientStart >= client && serverTicks - serverStart >= server);
+    }
+
+    /** Lets the client find out about what the server did, before it acts on it or gets asked about it. */
+    private void settle() {
+        if (unsettled) {
+            unsettled = false;
+            waitTicks(0, 2);
+            ticks(2);
+        }
+    }
+
+    /** Lets the server react to what the client did, and the client hear about it. */
+    private void roundTrip() {
+        ticks(2);
+        waitTicks(0, 2);
+        ticks(2);
     }
 
     private void check(String what, boolean ok) {
@@ -1343,14 +1204,14 @@ public class AutoTest {
     }
 
     private void shot(String name) {
+        settle();
+        ticks(2); // Or it would show the frame before
         client(() -> Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), message -> {}));
-        sleep(200);
     }
 
     private void command(String command) {
         server(player -> player.server.getCommands()
                 .performPrefixedCommand(player.createCommandSourceStack().withPermission(4).withSuppressedOutput(), command));
-        sleep(150);
     }
 
     private void server(Consumer<ServerPlayer> action) {
@@ -1358,6 +1219,7 @@ public class AutoTest {
             action.accept(player);
             return null;
         });
+        unsettled = true;
     }
 
     private <T> T fromServer(java.util.function.Function<ServerPlayer, T> action) {

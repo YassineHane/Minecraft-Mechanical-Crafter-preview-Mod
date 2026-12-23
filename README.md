@@ -26,6 +26,7 @@ Needs Create and JEI 19.27 or newer. On a server, both the server and the player
 ## Building
 With a Java 21 JDK: `gradlew build`. The mod file appears in `build/libs`.
 
-The automatic tests play through the mod in a real game window: `gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang runClientAutotestSizes`
-(about 3 GB of free memory for each of the four; without `--parallel` they run one after the other).
+The automatic test plays through the mod in a real game window, in about a minute and a half: `gradlew runClientAutotest`
+(needs about 3 GB of free memory). To play only one part of it, add `-Ppart=recipes`, `board`, `walls`, `hang` or `persistence`.
+The results are the `AUTOTEST` lines in `run-devtest/logs/latest.log`.
 See [TODO.md](TODO.md) for what is still untested.
