@@ -9,6 +9,8 @@ read it off a blueprint in your hand or on a wall, then right-click the crafters
   crafters. Recipes smaller than the wall go at the bottom, centred, or just left of the centre.
   If something is missing, it puts in what you have and tells you the rest.
   To place items by hand instead, unpin the recipe or put the blueprint away. An empty hand still takes items out.
+- With Sophisticated Backpacks installed, items and slot covers that are not in your inventory come from your active
+  backpack: the one its own key opens, so the one you wear, else the first you carry. Other backpacks are not touched.
 - Sneak and right-click a wall to hang the blueprint there. Everyone sees their own pinned recipe on it.
   Right-click it to take it back.
 - Carry Create's slot covers and they go on the crafters the recipe leaves empty, so the craft starts by itself.

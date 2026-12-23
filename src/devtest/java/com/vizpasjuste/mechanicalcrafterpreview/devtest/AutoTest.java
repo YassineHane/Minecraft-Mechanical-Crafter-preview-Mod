@@ -725,6 +725,151 @@ public class AutoTest {
         command("time set midnight");
         sleep(1500);
         shot("p5_night");
+        backpacks();
+    }
+
+    /** Items and slot covers from the backpack that Sophisticated Backpacks' own key would open. */
+    private void backpacks() {
+        String full = "...../...../.CCC./.CIC./.CRC.";
+        String covered = "#####/#####/#...#/#...#/#...#";
+        command("gamemode survival");
+        connectedWall();
+        setPinned("minecraft:piston");
+        carry(blueprint(), ItemStack.EMPTY);
+        give("minecraft:cherry_planks", 2);
+        server(player -> {
+            player.getInventory().setItem(9, backpack("minecraft:cherry_planks", 5, "minecraft:cobblestone", 9,
+                    "minecraft:iron_ingot", 2, "minecraft:redstone", 1, SLOT_COVER, 20));
+            player.getInventory().setItem(10, backpack("minecraft:cherry_planks", 5));
+        });
+        sleep(300);
+        click();
+        check("backpack: fills in items and covers (" + wall() + " " + covers() + ")",
+                wall().equals(full) && covers().equals(covered));
+        check("backpack: inventory first, then only what is needed", packed(9, "minecraft:cherry_planks") == 4
+                && count("minecraft:cherry_planks") == 0 && packed(9, "minecraft:cobblestone") == 5
+                && packed(9, "minecraft:iron_ingot") == 1 && packed(9, "minecraft:redstone") == 0
+                && packed(9, SLOT_COVER) == 4 && packed(10, "minecraft:cherry_planks") == 5);
+
+        // The second backpack has everything, but the first one is the active one
+        connectedWall();
+        server(player -> {
+            player.getInventory().setItem(9, backpack("minecraft:cobblestone", 4, "minecraft:iron_ingot", 1));
+            player.getInventory().setItem(10, backpack("minecraft:cherry_planks", 5, "minecraft:redstone", 1));
+        });
+        sleep(300);
+        click();
+        String missing = message();
+        check("backpack: only the active one is used (" + missing + ")", missing.contains("1x Redstone Dust")
+                && missing.contains("3x ") && wall().equals("...../...../...../.CIC./.C.C.")
+                && packed(10, "minecraft:cherry_planks") == 5 && packed(10, "minecraft:redstone") == 1);
+
+        // Worn on the back, it comes before those in the inventory
+        connectedWall();
+        carry(blueprint(), ItemStack.EMPTY);
+        command("curios replace back 0 @s with sophisticatedbackpacks:backpack");
+        sleep(500);
+        server(player -> {
+            ItemStack worn = active(player);
+            check("backpack: the worn one was equipped", !worn.isEmpty());
+            fillBackpack(worn, "minecraft:cherry_planks", 3, "minecraft:cobblestone", 4, "minecraft:iron_ingot", 1,
+                    "minecraft:redstone", 1);
+            player.getInventory().setItem(9, backpack("minecraft:cherry_planks", 5, "minecraft:cobblestone", 9));
+        });
+        sleep(300);
+        click();
+        check("backpack: worn comes first (" + wall() + ")", wall().equals(full)
+                && packed(9, "minecraft:cherry_planks") == 5 && packed(9, "minecraft:cobblestone") == 9);
+        command("curios clear @s back");
+
+        // Creative mode uses nothing up
+        connectedWall();
+        command("gamemode creative");
+        carry(blueprint(), ItemStack.EMPTY);
+        server(player -> player.getInventory().setItem(9, backpack("minecraft:cherry_planks", 1, SLOT_COVER, 1)));
+        sleep(300);
+        click();
+        check("backpack: creative uses nothing up (" + wall() + " " + covers() + ")", wall().equals(full)
+                && covers().equals(covered) && packed(9, "minecraft:cherry_planks") == 1 && packed(9, SLOT_COVER) == 1);
+        command("gamemode survival");
+
+        // Upgrading a backpack with what is inside it
+        String recipe = "kubejs:sophisticatedbackpacks/gold_backpack";
+        connectedWall();
+        setPinned(recipe);
+        carry(blueprint(), ItemStack.EMPTY);
+        server(player -> {
+            ItemStack iron = stack("sophisticatedbackpacks:iron_backpack", 1);
+            var grid = com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid.of(
+                    player.level().getRecipeManager().byKey(ResourceLocation.parse(recipe)).orElseThrow().value(),
+                    player.registryAccess()).orElseThrow();
+            fillBackpack(iron, grid.slots().stream().filter(slot -> !slot.isEmpty() && !slot.test(iron))
+                    .flatMap(slot -> java.util.stream.Stream.of(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getKey(slot.getItems()[0].getItem()).toString(), 1)).toArray());
+            player.getInventory().setItem(9, iron);
+        });
+        sleep(300);
+        click();
+        check("backpack: goes in after the items inside it (" + wall() + ", " + message() + ")", fromServer(player -> {
+            var grid = com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid.of(
+                    player.level().getRecipeManager().byKey(ResourceLocation.parse(recipe)).orElseThrow().value(),
+                    player.registryAccess()).orElseThrow();
+            for (int i = 0; i < 25; i++) {
+                ItemStack item = crafterAt(player, i % 5, i / 5);
+                if (!grid.slots().get(i).test(item)) {
+                    return false;
+                }
+                if (item.is(stack("sophisticatedbackpacks:iron_backpack", 1).getItem())) {
+                    IItemHandler left = item.getCapability(Capabilities.ItemHandler.ITEM);
+                    for (int slot = 0; slot < left.getSlots(); slot++) {
+                        if (!left.getStackInSlot(slot).isEmpty()) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return player.getInventory().getItem(9).isEmpty();
+        }));
+    }
+
+    private static ItemStack active(ServerPlayer player) {
+        return net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider.get()
+                .findBackpack(player, (backpack, handler, identifier, slot) -> true).orElse(ItemStack.EMPTY);
+    }
+
+    private static ItemStack backpack(Object... idsAndCounts) {
+        ItemStack backpack = stack("sophisticatedbackpacks:backpack", 1);
+        fillBackpack(backpack, idsAndCounts);
+        return backpack;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void fillBackpack(ItemStack backpack, Object... idsAndCounts) {
+        // A backpack gets its id when it is first opened, and can't hold anything before that
+        var id = (net.minecraft.core.component.DataComponentType<java.util.UUID>) net.minecraft.core.registries.BuiltInRegistries
+                .DATA_COMPONENT_TYPE.get(ResourceLocation.parse("sophisticatedcore:storage_uuid"));
+        backpack.set(id, java.util.UUID.randomUUID());
+        IItemHandler contents = backpack.getCapability(Capabilities.ItemHandler.ITEM);
+        for (int i = 0; i < idsAndCounts.length; i += 2) {
+            ItemStack rest = net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(contents,
+                    stack((String) idsAndCounts[i], (int) idsAndCounts[i + 1]), false);
+            if (!rest.isEmpty()) {
+                throw new IllegalStateException("Does not fit in the backpack: " + rest);
+            }
+        }
+    }
+
+    /** How many of an item are in the backpack in that inventory slot. */
+    private int packed(int inventorySlot, String id) {
+        return fromServer(player -> {
+            IItemHandler contents = player.getInventory().getItem(inventorySlot).getCapability(Capabilities.ItemHandler.ITEM);
+            int count = 0;
+            for (int slot = 0; slot < contents.getSlots(); slot++) {
+                ItemStack item = contents.getStackInSlot(slot);
+                count += item.is(stack(id, 1).getItem()) ? item.getCount() : 0;
+            }
+            return count;
+        });
     }
 
     private void pinAndFill(String category, String recipe, String name) {

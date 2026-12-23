@@ -28,7 +28,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** Puts a recipe's items from a player's inventory into a wall of connected Mechanical Crafters, and covers the rest. */
+/**
+ * Puts a recipe's items from a player's inventory and active backpack into a wall of connected Mechanical Crafters, and
+ * covers the rest.
+ */
 final class CrafterFiller {
     static final ResourceLocation SLOT_COVER = ResourceLocation.fromNamespaceAndPath("create", "crafter_slot_cover");
     private static final int MAX_NAMES_IN_MESSAGE = 3;
@@ -72,18 +75,21 @@ final class CrafterFiller {
                 needs.add(new Need(crafter, ingredient));
             }
         });
+        ActiveBackpack backpack = ActiveBackpack.of(player);
         List<MechanicalCrafterBlockEntity> unused = fitsBlueprint ? unused(wall, free.get()) : List.of();
         if (needs.isEmpty()) {
-            return coverAll(player, unused, front) ? Optional.empty() : message("already_filled");
+            return coverAll(player, backpack, unused, front) ? Optional.empty() : message("already_filled");
         }
         // All of them before the first item goes in, or the crafters could start on half a recipe
         needs.stream().map(Need::crafter).filter(CrafterFiller::isCovered).forEach(crafter -> click(player, crafter, front, ItemStack.EMPTY));
         // Picky slots choose first, so that "any planks" doesn't use up the oak planks another slot insists on.
-        needs.sort(Comparator.comparingInt(need -> need.ingredient.getItems().length));
+        // A backpack that is itself an ingredient goes last, after what is inside it.
+        needs.sort(Comparator.comparing((Need need) -> backpack.isIngredient(need.ingredient))
+                .thenComparingInt(need -> need.ingredient.getItems().length));
 
         Map<Component, Integer> missing = new LinkedHashMap<>();
         for (Need need : needs) {
-            ItemStack item = take(player, need.ingredient);
+            ItemStack item = take(player, backpack, need.ingredient);
             if (item.isEmpty()) {
                 ItemStack[] options = need.ingredient.getItems();
                 missing.merge(options.length == 0 ? Component.literal("?") : options[0].getHoverName(), 1, Integer::sum);
@@ -94,7 +100,7 @@ final class CrafterFiller {
                 player.getInventory().placeItemBackInInventory(rest);
             }
         }
-        coverAll(player, unused, front);
+        coverAll(player, backpack, unused, front);
         player.getInventory().setChanged();
         return missing.isEmpty() ? Optional.empty() : Optional.of(missingMessage(missing));
     }
@@ -112,14 +118,22 @@ final class CrafterFiller {
     }
 
     /** Puts slot covers on the crafters for as long as the player has any. Returns whether it placed at least one. */
-    private static boolean coverAll(Player player, List<MechanicalCrafterBlockEntity> crafters, Direction front) {
+    private static boolean coverAll(Player player, ActiveBackpack backpack, List<MechanicalCrafterBlockEntity> crafters,
+            Direction front) {
         boolean placed = false;
         for (MechanicalCrafterBlockEntity crafter : crafters) {
             ItemStack cover = carriedCover(player);
+            boolean fromBackpack = cover.isEmpty();
+            if (fromBackpack) {
+                cover = backpack.take(CrafterFiller::isCover, true);
+            }
             if (cover.isEmpty()) {
                 break;
             }
             placed |= click(player, crafter, front, cover);
+            if (fromBackpack && cover.isEmpty()) {
+                backpack.take(CrafterFiller::isCover, false); // Create used up the simulated one
+            }
         }
         return placed;
     }
@@ -138,8 +152,12 @@ final class CrafterFiller {
     private static ItemStack carriedCover(Player player) {
         Inventory inventory = player.getInventory();
         return Stream.concat(inventory.items.stream(), inventory.offhand.stream())
-                .filter(stack -> !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(SLOT_COVER))
+                .filter(CrafterFiller::isCover)
                 .findFirst().orElse(ItemStack.EMPTY);
+    }
+
+    private static boolean isCover(ItemStack stack) {
+        return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(SLOT_COVER);
     }
 
     static Optional<Component> message(String key) {
@@ -246,8 +264,8 @@ final class CrafterFiller {
         return placement.keySet().stream().anyMatch(cell -> isCovered(wall.get(cell)));
     }
 
-    /** One matching item out of the inventory. Creative players get items they don't carry for free. */
-    private static ItemStack take(Player player, Ingredient ingredient) {
+    /** One matching item out of the inventory, else out of the backpack. Creative players get items they don't carry for free. */
+    private static ItemStack take(Player player, ActiveBackpack backpack, Ingredient ingredient) {
         Inventory inventory = player.getInventory();
         for (List<ItemStack> stacks : List.of(inventory.items, inventory.offhand)) {
             for (ItemStack stack : stacks) {
@@ -255,6 +273,10 @@ final class CrafterFiller {
                     return player.hasInfiniteMaterials() ? stack.copyWithCount(1) : stack.split(1);
                 }
             }
+        }
+        ItemStack packed = backpack.take(ingredient, player.hasInfiniteMaterials());
+        if (!packed.isEmpty()) {
+            return packed;
         }
         ItemStack[] options = ingredient.getItems();
         return player.hasInfiniteMaterials() && options.length > 0 ? options[0].copyWithCount(1) : ItemStack.EMPTY;

@@ -1,6 +1,6 @@
 # TODO
 
-Version 0.3.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+Version 0.4.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
 All 62 checks of the automatic test pass
 (`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang`).
 
@@ -22,7 +22,10 @@ All 62 checks of the automatic test pass
 - In a copy of the "Create - Beginner to Master" pack, with Sodium, shaders and JEI++: pinning and filling its own recipes,
   gold and diamond backpacks included. An upgraded backpack is the one you carried
   (the first one in the inventory, if there are several)
-  (10 checks, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
+  (17 checks with the backpack ones below, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
+- With Sophisticated Backpacks: items and slot covers missing from the inventory come from the active backpack, worn in the
+  back slot or carried. Other backpacks are left alone, creative mode uses nothing up, and a backpack being upgraded goes
+  in after the items inside it
 - Sneak + right-click hangs the blueprint on a wall facing any direction, from either hand, but not on a crafter.
   Right-click takes it back into the hand, else the inventory, else it drops. It falls off when the wall is gone,
   keeps its custom name and is still there after relogging
@@ -46,6 +49,7 @@ All 62 checks of the automatic test pass
 - [ ] Playing on a dedicated server with two players (the friend must not see your recipe,
   and each must see their own on a blueprint on the wall)
 - [ ] Using Create's wrench, slot cover or mechanical arm on a crafter while holding the blueprint with a recipe pinned
+- [ ] Backpacks worn in the chest armor slot or held in the offhand, linked backpacks, and those with a filter upgrade
 - [ ] Other screen sizes and GUI scales, left-handed mode
 
 ## Version 2 ideas

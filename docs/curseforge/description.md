@@ -7,6 +7,7 @@ Building a big recipe in Create's Mechanical Crafters usually means switching ba
 - **Pin a recipe:** click the pin button next to a Mechanical Crafting recipe in JEI. Regular shaped recipes in JEI's "Automated Shaped Crafting" tab work too.
 - **Read it in your hand:** hold the blueprint in either hand to see the recipe. Hold right-click to raise it for a closer look.
 - **Fill the crafters:** with the blueprint in either hand, right-click the front of a Mechanical Crafter. The items go from your inventory into the right places in the connected crafters. If something is missing, the mod puts in what you have and tells you what else you need.
+- **Use your backpack:** with Sophisticated Backpacks installed, items that are not in your inventory come from your active backpack, the one its own key opens. If you carry several, the others are not touched.
 - **Hang it on a wall:** sneak and right-click a wall. Every player sees their own pinned recipe on it. Right-click it to take it back.
 
 ## How to get it
@@ -26,6 +27,7 @@ Craft a Create Crafting Blueprint together with any sign.
 - Minecraft 1.21.1 with NeoForge 21.1.219 or newer
 - Create 6.0 or newer
 - Just Enough Items (JEI) 19.27 or newer
+- Optional: Sophisticated Backpacks
 
 To play on a server, install the mod on both the server and every player's game.
 
