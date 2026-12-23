@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    " B ",
+    "C C"
+  ],
+  "key": {
+    "C": { "tag": "c:ingots/gold" },
+    "B": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint" }
+  },
+  "result": { "id": "mechanical_crafter_preview:mechanical_crafter_blueprint_7x7", "count": 1 }
+}

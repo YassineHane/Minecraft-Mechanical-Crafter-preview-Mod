@@ -1,19 +1,19 @@
 # TODO
 
-Version 0.4.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
-All 62 checks of the automatic test pass
-(`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang`).
+Version 0.5.0 builds and loads in a test game with Create 6.0.10 and JEI 19.76.1.
+All 81 checks of the automatic test pass
+(`gradlew --parallel runClientAutotest runClientAutotestFill runClientAutotestHang runClientAutotestSizes`).
 
 ## Confirmed in the test game
 - The pin button in JEI pins a recipe, replaces the previous one, and unpins when clicked again
-- Recipes over 5x5 can't be pinned; regular shaped recipes in the "Automated Shaped Crafting" tab can
+- Recipes over 9x9 can't be pinned; regular shaped recipes in the "Automated Shaped Crafting" tab can
 - The pin survives death, changing dimension and relogging
 - Holding right-click raises the board, releasing lowers it, with no slowdown and no damage blocking
 - The blueprint can't end up in a Mechanical Crafter. With nothing pinned, Create's own clicks work as usual
 - Right-clicking the front of a crafter with a recipe pinned fills the connected crafters from the inventory, in the
   right places, and the crafters then make the recipe. Holding the button counts as one click
 - With a recipe pinned, filling replaces placing the held item by hand.
-- Slot covers from the inventory go on the crafters the recipe leaves empty, on walls up to 5x5. Slots with a missing item
+- Slot covers from the inventory go on the crafters the recipe leaves empty, on walls up to the blueprint's size. Slots with a missing item
   stay open, clicking again adds more covers, and with power the covered crafters start without redstone.
   In creative mode one carried cover is enough and isn't used up
 - Covers in the way of the recipe go back to the inventory, or to crafters it leaves empty
@@ -29,7 +29,10 @@ All 62 checks of the automatic test pass
 - Sneak + right-click hangs the blueprint on a wall facing any direction, from either hand, but not on a crafter.
   Right-click takes it back into the hand, else the inventory, else it drops. It falls off when the wall is gone,
   keeps its custom name and is still there after relogging
-- Crafting recipe: Create Crafting Blueprint + any sign
+- Crafting recipe: Create Crafting Blueprint + any sign makes the 3x3 blueprint. Iron, gold and diamonds upgrade it to 5x5,
+  7x7 and 9x9 in a crafting table, not in Mechanical Crafters
+- Every size of blueprint fills and covers a wall of its own size, and the crafters then make the recipe. With one in each
+  hand the larger one counts. One that is too small says which size is needed. They come back off a wall as the same size
 - The mod loads on a dedicated server and the server starts (nobody has joined one yet)
 
 ## Confirmed by looking at the test screenshots (1280x720, GUI scale 2)
@@ -38,7 +41,8 @@ All 62 checks of the automatic test pass
 - "Any planks" slots show what you carry, otherwise cycle
 - Smaller recipes are at the bottom, centred, or just left of the centre when they can't be centred exactly
 - On a wall the board looks the same as in the hand, by day and at night, and is blank with nothing pinned
-- The button for recipes over 5x5 is greyed out with a tooltip
+- All four boards are readable raised, with iron, gold and diamond corners, and their icons differ in the inventory
+- The button for recipes over 9x9 is greyed out with a tooltip
 - The item looks right in the inventory, dropped and in an item frame
 - The resting position is fine as it is: the outer edge is off screen, and raising the board shows everything
 
@@ -54,4 +58,3 @@ All 62 checks of the automatic test pass
 
 ## Version 2 ideas
 - [ ] React on the board to what is in the crafters: hide placed items, highlight wrong ones
-- [ ] Blueprints larger than 5x5 (waystones are 5x6, More Propulsion goes up to 9x9)

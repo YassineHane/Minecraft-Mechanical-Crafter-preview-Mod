@@ -7,9 +7,9 @@
     },
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
-      "conditions": { "recipe": "mechanical_crafter_preview:mechanical_crafter_blueprint" }
+      "conditions": { "recipe": "mechanical_crafter_preview:mechanical_crafter_blueprint_3x3" }
     }
   },
   "requirements": [["has_mechanical_crafter", "has_the_recipe"]],
-  "rewards": { "recipes": ["mechanical_crafter_preview:mechanical_crafter_blueprint"] }
+  "rewards": { "recipes": ["mechanical_crafter_preview:mechanical_crafter_blueprint_3x3"] }
 }

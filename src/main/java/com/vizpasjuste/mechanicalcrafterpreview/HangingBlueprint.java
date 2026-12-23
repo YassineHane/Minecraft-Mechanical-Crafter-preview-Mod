@@ -45,7 +45,7 @@ public class HangingBlueprint extends HangingEntity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(ITEM, new ItemStack(MechanicalCrafterPreview.BLUEPRINT.get()));
+        builder.define(ITEM, new ItemStack(MechanicalCrafterPreview.blueprint(BlueprintSize.FIVE)));
     }
 
     public ItemStack getItem() {

@@ -12,27 +12,40 @@ public class GenerateTextures {
     static final int PAPER_A = 0xFF3E62C6, PAPER_B = 0xFF3A5CBC, PAPER_FOLD = 0xFF5377D6;
     // Title block and grid on the front
     static final int TITLE_FILL = 0xFF2E50AC, GRID_FILL = 0xFF3557B4, GRID_LINE = 0xFF5E82E0, GRID_BORDER = 0xFFA9C4FF;
+    static final int ICON_CELL = 0xFFC9DCFF;
+    // Corners of the rim, from light to dark. The first size has none.
+    static final int[] IRON = {0xFFDEDEDE, 0xFFB4B4B4, 0xFF7A7A7A}, GOLD = {0xFFFFF08A, 0xFFF2C233, 0xFFB5761A},
+            DIAMOND = {0xFFB4FFF0, 0xFF3FE0D0, 0xFF1A9A92};
 
     public static void main(String[] args) throws Exception {
-        board(true, "item/blueprint_board.png");
-        board(false, "item/blueprint_board_back.png");
-        icon();
+        // Keep in sync with the layouts in BlueprintRenderer
+        board("3x3", null, 22, 3, 45, 60, 55);
+        board("5x5", IRON, 22, 5, 45, 60, 33);
+        board("7x7", GOLD, 21, 7, 40, 58, 25);
+        board("9x9", DIAMOND, 18, 9, 38, 53, 20);
+        icon("_3x3", null, false);
+        icon("", IRON, true);
+        icon("_7x7", GOLD, true);
+        icon("_9x9", DIAMOND, true);
         pin();
     }
 
-    /** Chunky 32x32 pixel art at 8x size; the front adds a title block and a fine 5x5 grid on top. */
-    static void board(boolean front, String name) throws Exception {
+    /** Chunky 32x32 pixel art at 8x size; the front adds a title block and a fine grid on top. */
+    static void board(String size, int[] corners, int titleTop, int cells, int left, int top, int cell) throws Exception {
+        BufferedImage img = paper(corners);
+        save(img, "item/blueprint_board_back_" + size + ".png");
+        titleBlock(img, 24, titleTop, 208, 28);
+        grid(img, cells, left, top, cell);
+        save(img, "item/blueprint_board_" + size + ".png");
+    }
+
+    static BufferedImage paper(int[] corners) {
         int cells = 32, px = 8, size = cells * px;
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
-                img.setRGB(x, y, frame(x / px, y / px, cells));
-        if (front) {
-            // Keep in sync with the constants in BlueprintRenderer
-            titleBlock(img, 24, 22, 208, 28);
-            grid(img, 45, 60, 33);
-        }
-        save(img, name);
+                img.setRGB(x, y, frame(x / px, y / px, cells, corners));
+        return img;
     }
 
 /** A square for the result's icon, then room for its name. */
@@ -43,8 +56,8 @@ static void titleBlock(BufferedImage img, int x, int y, int w, int h) {
 }
 
 /** Quiet inner lines, a clearer border and bright corners. */
-static void grid(BufferedImage img, int left, int top, int cell) {
-    int size = 5 * cell, corner = 14;
+static void grid(BufferedImage img, int cells, int left, int top, int cell) {
+    int size = cells * cell, corner = 14;
     fill(img, left - 4, top - 4, corner, corner, LINE);
     fill(img, left + size + 4 - corner, top - 4, corner, corner, LINE);
     fill(img, left - 4, top + size + 4 - corner, corner, corner, LINE);
@@ -56,14 +69,20 @@ static void grid(BufferedImage img, int left, int top, int cell) {
     fill(img, left - 2, top + start, 2, length, GRID_BORDER);
     fill(img, left + size, top + start, 2, length, GRID_BORDER);
     fill(img, left, top, size, size, GRID_FILL);
-    for (int i = 1; i < 5; i++) {
-        fill(img, left + i * cell - 1, top, 2, size, GRID_LINE);
-        fill(img, left, top + i * cell - 1, size, 2, GRID_LINE);
+    int line = cells > 7 ? 1 : 2;
+    for (int i = 1; i < cells; i++) {
+        fill(img, left + i * cell - line / 2, top, line, size, GRID_LINE);
+        fill(img, left, top + i * cell - line / 2, size, line, GRID_LINE);
     }
 }
 
-static int frame(int x, int y, int n) {
+static int frame(int x, int y, int n, int[] corners) {
         int last = n - 1;
+        int edgeX = Math.min(x, last - x), edgeY = Math.min(y, last - y);
+        if (corners != null && (edgeX == 0 && edgeY < 4 || edgeY == 0 && edgeX < 4 || edgeX == 1 && edgeY == 1)) {
+            boolean light = x == 0 || y == 0, dark = x == last || y == last;
+            return corners[light == dark ? 1 : dark ? 2 : 0];
+        }
         boolean left = x == 0, top = y == 0, right = x == last, bottom = y == last;
         if (left || top || right || bottom) {
             if ((left && bottom) || (right && top)) return RIM_CORNER;
@@ -80,7 +99,8 @@ static int frame(int x, int y, int n) {
         return ((x / 2 + y / 2) & 1) == 0 ? PAPER_A : PAPER_B;
     }
 
-    static void icon() throws Exception {
+    /** The smallest has a 3x3 grid, the others a finer one. */
+    static void icon(String suffix, int[] corners, boolean fine) throws Exception {
         String[] rows = {
             "................",
             ".LLLLLLLLLLLLLc.",
@@ -98,7 +118,18 @@ static int frame(int x, int y, int n) {
             ".LwwwwwwwwwwwwD.",
             ".cDDDDDDDDDDDDD.",
             "................"};
-        draw(rows, "item/mechanical_crafter_blueprint.png");
+        BufferedImage img = draw(rows);
+        if (fine)
+            for (int y = 3; y < 13; y++)
+                for (int x = 3; x < 13; x++) img.setRGB(x, y, x % 2 == 1 || y % 2 == 1 ? PAPER_A : ICON_CELL);
+        if (corners != null)
+            for (int y = 1; y < 15; y++)
+                for (int x = 1; x < 15; x++) {
+                    int edgeX = Math.min(x - 1, 14 - x), edgeY = Math.min(y - 1, 14 - y);
+                    if (Math.min(edgeX, edgeY) == 0 && edgeX + edgeY < 4 || edgeX == 1 && edgeY == 1)
+                        img.setRGB(x, y, corners[x > 7 && y > 7 ? 2 : x > 7 || y > 7 ? 1 : 0]);
+                }
+        save(img, "item/mechanical_crafter_blueprint" + suffix + ".png");
     }
 
     /** Push pin for the JEI button. */
@@ -113,10 +144,10 @@ static int frame(int x, int y, int n) {
             "..soro...",
             ".s..o....",
             "s........"};
-        draw(rows, "gui/pin.png");
+        save(draw(rows), "gui/pin.png");
     }
 
-    static void draw(String[] rows, String name) throws Exception {
+    static BufferedImage draw(String[] rows) {
         BufferedImage img = new BufferedImage(rows[0].length(), rows.length, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < rows.length; y++)
             for (int x = 0; x < rows[y].length(); x++)
@@ -126,14 +157,14 @@ static int frame(int x, int y, int n) {
                     case 'c' -> RIM_CORNER;
                     case 'w' -> LINE;
                     case 'a' -> PAPER_A;
-                    case 'g' -> 0xFFC9DCFF;
+                    case 'g' -> ICON_CELL;
                     case 'o' -> 0xFF5A1414;
                     case 'r' -> 0xFFD8453B;
                     case 'h' -> 0xFFFFB0A0;
                     case 's' -> 0xFF3A3A3A;
                     default -> 0;
                 });
-        save(img, name);
+        return img;
     }
 
     static void fill(BufferedImage img, int x0, int y0, int w, int h, int color) {

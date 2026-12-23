@@ -23,7 +23,7 @@ class BlueprintExtensions implements IClientItemExtensions {
     @Override
     public boolean applyForgeHandTransform(PoseStack poseStack, LocalPlayer player, HumanoidArm arm, ItemStack stack,
             float partialTick, float equipProcess, float swingProcess) {
-        BlueprintHandPose.apply(poseStack, player, arm, partialTick, equipProcess, swingProcess);
+        BlueprintHandPose.apply(poseStack, player, arm, stack, partialTick, equipProcess, swingProcess);
         return true;
     }
 }

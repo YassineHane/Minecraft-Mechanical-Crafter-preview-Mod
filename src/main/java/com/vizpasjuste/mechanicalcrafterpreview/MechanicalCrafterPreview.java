@@ -1,5 +1,7 @@
 package com.vizpasjuste.mechanicalcrafterpreview;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 
 import net.minecraft.core.registries.Registries;
@@ -30,8 +32,13 @@ public class MechanicalCrafterPreview {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MOD_ID);
 
-    public static final DeferredItem<BlueprintItem> BLUEPRINT =
-            ITEMS.registerItem("mechanical_crafter_blueprint", BlueprintItem::new, new Item.Properties().stacksTo(1));
+    private static final Map<BlueprintSize, DeferredItem<BlueprintItem>> BLUEPRINTS = new EnumMap<>(BlueprintSize.class);
+    static {
+        for (BlueprintSize size : BlueprintSize.values()) {
+            BLUEPRINTS.put(size, ITEMS.registerItem(size.itemId, properties -> new BlueprintItem(size, properties),
+                    new Item.Properties().stacksTo(1)));
+        }
+    }
 
     /** Same settings as vanilla's painting. */
     public static final DeferredHolder<EntityType<?>, EntityType<HangingBlueprint>> HANGING_BLUEPRINT =
@@ -74,6 +81,10 @@ public class MechanicalCrafterPreview {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
+    public static BlueprintItem blueprint(BlueprintSize size) {
+        return BLUEPRINTS.get(size).get();
+    }
+
     public static Optional<ResourceLocation> pinnedRecipe(Player player) {
         return player.getExistingData(PINNED_RECIPE);
     }
@@ -84,7 +95,7 @@ public class MechanicalCrafterPreview {
 
     private static void fillCreativeTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(BLUEPRINT);
+            BLUEPRINTS.values().forEach(event::accept);
         }
     }
 }

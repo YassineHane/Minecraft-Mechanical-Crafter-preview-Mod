@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_smaller_blueprint": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "mechanical_crafter_preview:mechanical_crafter_blueprint_3x3" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "mechanical_crafter_preview:mechanical_crafter_blueprint_5x5_manual_only" }
+    }
+  },
+  "requirements": [["has_smaller_blueprint", "has_the_recipe"]],
+  "rewards": { "recipes": ["mechanical_crafter_preview:mechanical_crafter_blueprint_5x5_manual_only"] }
+}

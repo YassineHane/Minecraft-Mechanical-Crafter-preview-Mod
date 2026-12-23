@@ -1,8 +1,8 @@
 {
   "textures": {
-    "board": "mechanical_crafter_preview:item/blueprint_board",
-    "back": "mechanical_crafter_preview:item/blueprint_board_back",
-    "particle": "mechanical_crafter_preview:item/blueprint_board_back"
+    "board": "mechanical_crafter_preview:item/blueprint_board_5x5",
+    "back": "mechanical_crafter_preview:item/blueprint_board_back_5x5",
+    "particle": "mechanical_crafter_preview:item/blueprint_board_back_5x5"
   },
   "elements": [
     {

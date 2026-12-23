@@ -60,7 +60,7 @@ final class CrafterFiller {
         if (placements.isEmpty()) {
             return message("no_room");
         }
-        boolean fitsBlueprint = fitsBlueprint(wall.keySet());
+        boolean fitsBlueprint = fitsBlueprint(wall.keySet(), grid);
         // Covers come off where the recipe needs them. Bigger walls don't get new ones, so there a place without covers is better.
         Optional<Map<Cell, Ingredient>> free = placements.stream().filter(p -> !isBlocked(wall, p))
                 .min(Comparator.comparing(p -> !fitsBlueprint && needsCovered(wall, p)));
@@ -105,8 +105,8 @@ final class CrafterFiller {
         return missing.isEmpty() ? Optional.empty() : Optional.of(missingMessage(missing));
     }
 
-    private static boolean fitsBlueprint(Set<Cell> cells) {
-        return cells.stream().allMatch(cell -> cell.x < CrafterGrid.SIZE && cell.y < CrafterGrid.SIZE);
+    private static boolean fitsBlueprint(Set<Cell> cells, CrafterGrid grid) {
+        return cells.stream().allMatch(cell -> cell.x < grid.size() && cell.y < grid.size());
     }
 
     /** The crafters that the recipe leaves empty and that have no cover yet. */
@@ -160,8 +160,8 @@ final class CrafterFiller {
         return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(SLOT_COVER);
     }
 
-    static Optional<Component> message(String key) {
-        return Optional.of(text(key));
+    static Optional<Component> message(String key, Object... args) {
+        return Optional.of(text(key, args));
     }
 
     private static MutableComponent text(String key, Object... args) {
@@ -222,12 +222,12 @@ final class CrafterFiller {
         int height = wall.keySet().stream().mapToInt(Cell::y).max().orElse(0) + 1;
         // The recipe's own columns count, not the grid's, so that it is also centred on walls of other widths
         int[] columns = IntStream.range(0, grid.slots().size()).filter(i -> !grid.slots().get(i).isEmpty())
-                .map(i -> i % CrafterGrid.SIZE).sorted().toArray();
+                .map(i -> i % grid.size()).sorted().toArray();
         int firstPlusLast = columns.length == 0 ? 0 : columns[0] + columns[columns.length - 1];
 
         List<Cell> offsets = new ArrayList<>();
-        for (int y = 1 - CrafterGrid.SIZE; y < height; y++) {
-            for (int x = 1 - CrafterGrid.SIZE; x < width; x++) {
+        for (int y = 1 - grid.size(); y < height; y++) {
+            for (int x = 1 - grid.size(); x < width; x++) {
                 offsets.add(new Cell(x, y));
             }
         }
@@ -240,7 +240,7 @@ final class CrafterFiller {
             Map<Cell, Ingredient> placement = new LinkedHashMap<>();
             for (int i = 0; i < grid.slots().size(); i++) {
                 if (!grid.slots().get(i).isEmpty()) {
-                    placement.put(new Cell(offset.x + i % CrafterGrid.SIZE, offset.y + i / CrafterGrid.SIZE),
+                    placement.put(new Cell(offset.x + i % grid.size(), offset.y + i / grid.size()),
                             grid.slots().get(i));
                 }
             }

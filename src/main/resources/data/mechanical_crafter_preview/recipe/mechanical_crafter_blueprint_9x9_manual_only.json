@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    " B ",
+    "C C"
+  ],
+  "key": {
+    "C": { "tag": "c:gems/diamond" },
+    "B": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint_7x7" }
+  },
+  "result": { "id": "mechanical_crafter_preview:mechanical_crafter_blueprint_9x9", "count": 1 }
+}

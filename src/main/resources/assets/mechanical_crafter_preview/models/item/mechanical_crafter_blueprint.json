@@ -1,8 +1,8 @@
 {
   "loader": "neoforge:separate_transforms",
   "gui_light": "front",
-  "textures": { "particle": "mechanical_crafter_preview:item/blueprint_board_back" },
-  "base": { "parent": "mechanical_crafter_preview:item/blueprint_board" },
+  "textures": { "particle": "mechanical_crafter_preview:item/blueprint_board_back_5x5" },
+  "base": { "parent": "mechanical_crafter_preview:item/blueprint_board_5x5" },
   "perspectives": {
     "gui": {
       "parent": "minecraft:item/generated",

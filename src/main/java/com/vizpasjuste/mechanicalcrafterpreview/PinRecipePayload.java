@@ -28,9 +28,9 @@ public record PinRecipePayload(Optional<ResourceLocation> recipe) implements Cus
             return;
         }
         ResourceLocation id = payload.recipe.get();
-        // The client could send anything, so only accept real recipes that fit on the blueprint.
+        // The client could send anything, so only accept real recipes that fit on a blueprint.
         player.level().getRecipeManager().byKey(id)
-                .filter(holder -> CrafterGrid.fits(holder.value()))
+                .filter(holder -> BlueprintSize.smallestFor(holder.value()).isPresent())
                 .ifPresent(holder -> player.setData(MechanicalCrafterPreview.PINNED_RECIPE, id));
     }
 }

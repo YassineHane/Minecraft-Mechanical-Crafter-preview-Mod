@@ -1,3 +1,15 @@
+## 0.5.0
+
+**Four sizes of blueprint**
+
+Blueprints now come in 3x3, 5x5, 7x7 and 9x9, so you can pin recipes of up to 9x9.
+
+- A Create Crafting Blueprint and any sign now make the 3x3 blueprint.
+- To make the next size, put your blueprint in the middle of a crafting table with iron ingots (5x5), gold ingots (7x7) or diamonds (9x9) in the four corners. Mechanical Crafters can't make these upgrades.
+- Blueprints you already have stay 5x5.
+- If your blueprint is too small for the pinned recipe, it tells you which size you need. The pin button in JEI shows it too.
+- Slot covers are placed on crafter walls up to the size of your blueprint. With a blueprint in each hand, the larger one counts.
+
 ## 0.4.0
 
 **Fill the crafters from your backpack**

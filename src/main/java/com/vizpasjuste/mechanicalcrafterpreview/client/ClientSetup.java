@@ -1,9 +1,13 @@
 package com.vizpasjuste.mechanicalcrafterpreview.client;
 
+import java.util.Arrays;
+
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintItem;
+import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
 
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -28,11 +32,14 @@ public class ClientSetup {
     }
 
     private static void registerExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(new BlueprintExtensions(), MechanicalCrafterPreview.BLUEPRINT.get());
+        event.registerItem(new BlueprintExtensions(), Arrays.stream(BlueprintSize.values())
+                .map(MechanicalCrafterPreview::blueprint).toArray(Item[]::new));
     }
 
     private static void registerModels(ModelEvent.RegisterAdditional event) {
-        event.register(BlueprintRenderer.BOARD_MODEL);
+        for (BlueprintSize size : BlueprintSize.values()) {
+            event.register(BlueprintRenderer.boardModel(size));
+        }
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {

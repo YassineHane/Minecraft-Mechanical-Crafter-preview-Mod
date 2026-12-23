@@ -15,11 +15,10 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 /**
  * A recipe laid out on the blueprint's square grid.
  *
- * @param slots SIZE * SIZE ingredients, row by row from the top left
+ * @param size  number of columns, and of rows
+ * @param slots size * size ingredients, row by row from the top left
  */
-public record CrafterGrid(List<Ingredient> slots, ItemStack result) {
-    public static final int SIZE = 5;
-
+public record CrafterGrid(int size, List<Ingredient> slots, ItemStack result) {
     private record Shape(int width, int height) {}
 
     /** Whether the recipe has a fixed layout that mechanical crafters can make, whatever its size. */
@@ -27,26 +26,27 @@ public record CrafterGrid(List<Ingredient> slots, ItemStack result) {
         return shapeOf(recipe).isPresent();
     }
 
-    public static boolean fits(Recipe<?> recipe) {
-        return shapeOf(recipe).filter(shape -> shape.width <= SIZE && shape.height <= SIZE).isPresent();
+    public static boolean fits(Recipe<?> recipe, BlueprintSize blueprint) {
+        return shapeOf(recipe).filter(shape -> Math.max(shape.width, shape.height) <= blueprint.cells).isPresent();
     }
 
     /** Puts the recipe at the bottom of the grid, centred; when it can't be centred exactly it goes left of the centre. */
-    public static Optional<CrafterGrid> of(Recipe<?> recipe, HolderLookup.Provider registries) {
-        if (!fits(recipe)) {
+    public static Optional<CrafterGrid> of(Recipe<?> recipe, BlueprintSize blueprint, HolderLookup.Provider registries) {
+        if (!fits(recipe, blueprint)) {
             return Optional.empty();
         }
+        int size = blueprint.cells;
         Shape shape = shapeOf(recipe).orElseThrow();
-        List<Ingredient> slots = new ArrayList<>(Collections.nCopies(SIZE * SIZE, Ingredient.EMPTY));
-        int left = (SIZE - shape.width) / 2;
-        int top = SIZE - shape.height;
+        List<Ingredient> slots = new ArrayList<>(Collections.nCopies(size * size, Ingredient.EMPTY));
+        int left = (size - shape.width) / 2;
+        int top = size - shape.height;
         List<Ingredient> ingredients = recipe.getIngredients();
         for (int i = 0; i < ingredients.size(); i++) {
             int x = left + i % shape.width;
             int y = top + i / shape.width;
-            slots.set(y * SIZE + x, ingredients.get(i));
+            slots.set(y * size + x, ingredients.get(i));
         }
-        return Optional.of(new CrafterGrid(List.copyOf(slots), recipe.getResultItem(registries)));
+        return Optional.of(new CrafterGrid(size, List.copyOf(slots), recipe.getResultItem(registries)));
     }
 
     private static Optional<Shape> shapeOf(Recipe<?> recipe) {

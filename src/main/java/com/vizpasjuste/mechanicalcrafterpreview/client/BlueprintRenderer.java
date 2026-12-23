@@ -1,10 +1,14 @@
 package com.vizpasjuste.mechanicalcrafterpreview.client;
 
+import java.util.Optional;
+
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.vizpasjuste.mechanicalcrafterpreview.BlueprintItem;
+import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
 
@@ -33,23 +37,31 @@ import net.minecraft.world.item.crafting.RecipeHolder;
  * Every other view (inventory, dropped, other players) uses the plain item model.
  */
 class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
-    static final ModelResourceLocation BOARD_MODEL =
-            ModelResourceLocation.standalone(MechanicalCrafterPreview.id("item/blueprint_board"));
+    /** Where things are on textures/item/blueprint_board_*.png, in pixels. Keep in sync with art/GenerateTextures.java. */
+    private record Layout(float titleCenterY, float gridLeft, float gridTop, float cell) {
+        static Layout of(BlueprintSize size) {
+            return switch (size) {
+                case THREE -> new Layout(36, 45, 60, 55);
+                case FIVE -> new Layout(36, 45, 60, 33);
+                case SEVEN -> new Layout(35, 40, 58, 25);
+                case NINE -> new Layout(32, 38, 53, 20);
+            };
+        }
+    }
 
-    // Layout of textures/item/blueprint_board.png, in pixels. Keep in sync with art/GenerateTextures.java.
+    // The same on every board
     private static final float TEXTURE = 256;
-    private static final float GRID_LEFT = 45;
-    private static final float GRID_TOP = 60;
-    private static final float CELL = 33;
     private static final float RESULT_CENTER_X = 39;
     private static final float TITLE_CENTER_X = 142;
-    private static final float TITLE_CENTER_Y = 36;
     private static final int TITLE_MAX_WIDTH = 166;
-    private static final float TITLE_MAX_SCALE = 2;
+    private static final float TEXT_MAX_SCALE = 2;
 
     /** Front face of the board model. */
     private static final float FRONT = 8.5F / 16;
-    private static final float ICON_SIZE = 29;
+    /** Part of a cell that its item takes up. */
+    private static final float ICON_SIZE = 29 / 33F;
+    /** Part of the grid's width that text in it takes up. */
+    private static final float NOTE_WIDTH = 0.9F;
     private static final float RESULT_SIZE = 23;
     /** Icons are flattened like in an inventory, with just enough depth left to sort their own faces. */
     private static final float ICON_DEPTH = 1 / 256F;
@@ -59,7 +71,12 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
     @Nullable
     private Recipe<?> cachedRecipe;
     @Nullable
-    private CrafterGrid cachedGrid;
+    private BlueprintSize cachedSize;
+    private Optional<CrafterGrid> cachedGrid = Optional.empty();
+
+    static ModelResourceLocation boardModel(BlueprintSize size) {
+        return ModelResourceLocation.standalone(MechanicalCrafterPreview.id("item/blueprint_board_" + size.label()));
+    }
 
     BlueprintRenderer() {
         super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
@@ -69,10 +86,12 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
         Minecraft minecraft = Minecraft.getInstance();
+        BlueprintSize size = BlueprintItem.sizeOf(stack).orElse(BlueprintSize.FIVE);
+        Layout layout = Layout.of(size);
         int light = LightTexture.pack(
                 Math.max(LightTexture.block(packedLight), MIN_BLOCK_LIGHT), LightTexture.sky(packedLight));
 
-        BakedModel board = minecraft.getModelManager().getModel(BOARD_MODEL);
+        BakedModel board = minecraft.getModelManager().getModel(boardModel(size));
         poseStack.pushPose();
         // Tilts only the lighting, so that the front is as bright as a board lying in the light.
         poseStack.last().normal().rotateX((float) Math.toRadians(-30));
@@ -81,29 +100,43 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
 
         LocalPlayer player = minecraft.player;
-        CrafterGrid grid = player == null ? null : pinnedGrid(player);
-        if (grid != null) {
-            drawTitle(minecraft.font, grid.result(), poseStack, buffer, light);
-            drawItems(minecraft.getItemRenderer(), player, grid, poseStack, buffer, light, packedOverlay);
+        Recipe<?> recipe = player == null ? null : pinnedRecipe(player);
+        // Empty when the recipe changed since it was pinned and fits on no blueprint any more
+        Optional<BlueprintSize> needed = recipe == null ? Optional.empty() : BlueprintSize.smallestFor(recipe);
+        if (needed.isEmpty()) {
+            return;
         }
+        ItemStack result = recipe.getResultItem(player.registryAccess());
+        drawTitle(minecraft.font, result, layout, poseStack, buffer, light);
+        drawItem(minecraft.getItemRenderer(), player, result, RESULT_CENTER_X, layout.titleCenterY, RESULT_SIZE, poseStack,
+                buffer, light, packedOverlay);
+        gridOf(recipe, size, player).ifPresentOrElse(
+                grid -> drawItems(minecraft.getItemRenderer(), player, grid, layout, poseStack, buffer, light, packedOverlay),
+                () -> drawTooSmall(minecraft.font, needed.get(), size, layout, poseStack, buffer, light));
     }
 
     /** Null when nothing is pinned, or when the pinned recipe no longer exists (changed mods or scripts). */
     @Nullable
-    private CrafterGrid pinnedGrid(LocalPlayer player) {
+    private static Recipe<?> pinnedRecipe(LocalPlayer player) {
         // Looked up every time because reloading scripts can replace the recipe behind an id.
-        Recipe<?> recipe = MechanicalCrafterPreview.pinnedRecipe(player)
+        return MechanicalCrafterPreview.pinnedRecipe(player)
                 .flatMap(player.level().getRecipeManager()::byKey)
                 .<Recipe<?>>map(RecipeHolder::value)
                 .orElse(null);
-        if (recipe != cachedRecipe) {
+    }
+
+    /** Empty when the blueprint is too small for the recipe. */
+    private Optional<CrafterGrid> gridOf(Recipe<?> recipe, BlueprintSize size, LocalPlayer player) {
+        if (recipe != cachedRecipe || size != cachedSize) {
             cachedRecipe = recipe;
-            cachedGrid = recipe == null ? null : CrafterGrid.of(recipe, player.registryAccess()).orElse(null);
+            cachedSize = size;
+            cachedGrid = CrafterGrid.of(recipe, size, player.registryAccess());
         }
         return cachedGrid;
     }
 
-    private static void drawTitle(Font font, ItemStack result, PoseStack poseStack, MultiBufferSource buffer, int light) {
+    private static void drawTitle(Font font, ItemStack result, Layout layout, PoseStack poseStack,
+            MultiBufferSource buffer, int light) {
         Component name = result.getHoverName();
         Component title = withCount(name, result.getCount());
         // Long names shrink to fit. When they would become too small to read the name is cut off, never the count.
@@ -113,13 +146,28 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
             FormattedText start = font.substrByWidth(name, font.width(name) - excess - font.width(dots));
             title = withCount(Component.literal(start.getString() + dots), result.getCount());
         }
-        FormattedCharSequence line = Language.getInstance().getVisualOrder(title);
+        drawText(font, title, TITLE_CENTER_X, layout.titleCenterY, TITLE_MAX_WIDTH, poseStack, buffer, light);
+    }
+
+    /** In the middle of the empty grid. */
+    private static void drawTooSmall(Font font, BlueprintSize needed, BlueprintSize size, Layout layout,
+            PoseStack poseStack, MultiBufferSource buffer, int light) {
+        float gridWidth = size.cells * layout.cell;
+        drawText(font, Component.translatable("gui." + MechanicalCrafterPreview.MOD_ID + ".needs_size", needed.label()),
+                layout.gridLeft + gridWidth / 2, layout.gridTop + gridWidth / 2, gridWidth * NOTE_WIDTH, poseStack, buffer,
+                light);
+    }
+
+    /** One line, as large as fits. The position of its center and its width are in pixels of the board texture. */
+    private static void drawText(Font font, FormattedText text, float x, float y, float maxWidth, PoseStack poseStack,
+            MultiBufferSource buffer, int light) {
+        FormattedCharSequence line = Language.getInstance().getVisualOrder(text);
         // Without the empty column after the last letter.
         float width = font.width(line) - 1;
-        float scale = Math.min(TITLE_MAX_WIDTH / width, TITLE_MAX_SCALE) / TEXTURE;
+        float scale = Math.min(maxWidth / width, TEXT_MAX_SCALE) / TEXTURE;
 
         poseStack.pushPose();
-        poseStack.translate(TITLE_CENTER_X / TEXTURE, 1 - TITLE_CENTER_Y / TEXTURE, FRONT + 0.002F);
+        poseStack.translate(x / TEXTURE, 1 - y / TEXTURE, FRONT + 0.002F);
         poseStack.scale(scale, -scale, scale);
         // Letters are 7 pixels tall without their tails.
         font.drawInBatch(line, -width / 2, -3.5F, 0xFFFFFFFF, false, poseStack.last().pose(), buffer,
@@ -133,16 +181,14 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
                 : name;
     }
 
-    private static void drawItems(ItemRenderer itemRenderer, LocalPlayer player, CrafterGrid grid, PoseStack poseStack,
-            MultiBufferSource buffer, int light, int overlay) {
-        drawItem(itemRenderer, player, grid.result(), RESULT_CENTER_X, TITLE_CENTER_Y, RESULT_SIZE, poseStack, buffer,
-                light, overlay);
+    private static void drawItems(ItemRenderer itemRenderer, LocalPlayer player, CrafterGrid grid, Layout layout,
+            PoseStack poseStack, MultiBufferSource buffer, int light, int overlay) {
         for (int i = 0; i < grid.slots().size(); i++) {
             ItemStack shown = IngredientDisplay.choose(grid.slots().get(i), player);
             if (!shown.isEmpty()) {
-                float x = GRID_LEFT + (i % CrafterGrid.SIZE + 0.5F) * CELL;
-                float y = GRID_TOP + (i / CrafterGrid.SIZE + 0.5F) * CELL;
-                drawItem(itemRenderer, player, shown, x, y, ICON_SIZE, poseStack, buffer, light, overlay);
+                float x = layout.gridLeft + (i % grid.size() + 0.5F) * layout.cell;
+                float y = layout.gridTop + (i / grid.size() + 0.5F) * layout.cell;
+                drawItem(itemRenderer, player, shown, x, y, layout.cell * ICON_SIZE, poseStack, buffer, light, overlay);
             }
         }
     }

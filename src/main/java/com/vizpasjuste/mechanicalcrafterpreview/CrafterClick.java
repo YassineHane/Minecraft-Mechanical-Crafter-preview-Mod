@@ -1,7 +1,9 @@
 package com.vizpasjuste.mechanicalcrafterpreview;
 
+import java.util.Comparator;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
@@ -14,7 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
@@ -36,8 +38,11 @@ final class CrafterClick {
         Level level = event.getLevel();
         ItemStack mainHand = player.getMainHandItem();
         boolean inMainHand = mainHand.getItem() instanceof BlueprintItem;
+        // With one in each hand, the larger one counts
+        Optional<BlueprintSize> size = Stream.of(mainHand, player.getOffhandItem())
+                .flatMap(stack -> BlueprintItem.sizeOf(stack).stream()).max(Comparator.naturalOrder());
         if (event.getHand() != InteractionHand.MAIN_HAND || player.isSpectator() || player.isSecondaryUseActive()
-                || !inMainHand && !(player.getOffhandItem().getItem() instanceof BlueprintItem)
+                || size.isEmpty()
                 || !(level.getBlockEntity(event.getPos()) instanceof MechanicalCrafterBlockEntity crafter)) {
             return;
         }
@@ -60,12 +65,21 @@ final class CrafterClick {
         if (level.isClientSide || stillHeld) {
             return;
         }
-        Optional<CrafterGrid> grid = pinned.flatMap(level.getRecipeManager()::byKey)
-                .map(RecipeHolder::value)
-                .flatMap(recipe -> CrafterGrid.of(recipe, level.registryAccess()));
-        Optional<Component> problem = grid.isEmpty()
-                ? CrafterFiller.message("nothing_pinned")
-                : CrafterFiller.fill(player, crafter, front, grid.get());
-        problem.ifPresent(text -> player.displayClientMessage(text, true));
+        pinned.flatMap(level.getRecipeManager()::byKey)
+                .map(holder -> fill(player, crafter, front, holder.value(), size.get()))
+                .orElseGet(() -> CrafterFiller.message("nothing_pinned"))
+                .ifPresent(text -> player.displayClientMessage(text, true));
+    }
+
+    /** Returns what to tell the player, if anything. */
+    private static Optional<Component> fill(Player player, MechanicalCrafterBlockEntity crafter, Direction front,
+            Recipe<?> recipe, BlueprintSize size) {
+        Optional<BlueprintSize> needed = BlueprintSize.smallestFor(recipe);
+        if (needed.isEmpty()) {
+            return CrafterFiller.message("nothing_pinned"); // The recipe has changed since it was pinned
+        }
+        return CrafterGrid.of(recipe, size, player.registryAccess())
+                .map(grid -> CrafterFiller.fill(player, crafter, front, grid))
+                .orElseGet(() -> CrafterFiller.message("needs_size", needed.get().label()));
     }
 }

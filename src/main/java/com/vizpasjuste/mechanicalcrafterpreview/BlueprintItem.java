@@ -1,6 +1,7 @@
 package com.vizpasjuste.mechanicalcrafterpreview;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -29,8 +30,16 @@ public class BlueprintItem extends Item {
     private static final ResourceLocation MECHANICAL_CRAFTER =
             ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafter");
 
-    public BlueprintItem(Properties properties) {
+    private final BlueprintSize size;
+
+    public BlueprintItem(BlueprintSize size, Properties properties) {
         super(properties);
+        this.size = size;
+    }
+
+    /** Empty when the item is not a blueprint. */
+    public static Optional<BlueprintSize> sizeOf(ItemStack stack) {
+        return stack.getItem() instanceof BlueprintItem blueprint ? Optional.of(blueprint.size) : Optional.empty();
     }
 
     /**
@@ -89,9 +98,9 @@ public class BlueprintItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.pin").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.raise").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.fill").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip.hang").withStyle(ChatFormatting.GRAY));
+        for (String line : List.of("pin", "raise", "fill", "hang")) {
+            tooltip.add(Component.translatable("tooltip." + MechanicalCrafterPreview.MOD_ID + "." + line)
+                    .withStyle(ChatFormatting.GRAY));
+        }
     }
 }
