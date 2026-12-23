@@ -3,7 +3,7 @@
   "criteria": {
     "has_smaller_blueprint": {
       "trigger": "minecraft:inventory_changed",
-      "conditions": { "items": [{ "items": "mechanical_crafter_preview:mechanical_crafter_blueprint_7x7" }] }
+      "conditions": { "items": [{ "items": ["mechanical_crafter_preview:mechanical_crafter_blueprint_7x7"] }] }
     },
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",

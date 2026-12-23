@@ -5,12 +5,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraftforge.common.crafting.IShapedRecipe;
 
 /**
  * A recipe laid out on the blueprint's square grid.
@@ -31,7 +31,7 @@ public record CrafterGrid(int size, List<Ingredient> slots, ItemStack result) {
     }
 
     /** Puts the recipe at the bottom of the grid, centred; when it can't be centred exactly it goes left of the centre. */
-    public static Optional<CrafterGrid> of(Recipe<?> recipe, BlueprintSize blueprint, HolderLookup.Provider registries) {
+    public static Optional<CrafterGrid> of(Recipe<?> recipe, BlueprintSize blueprint, RegistryAccess registries) {
         if (!fits(recipe, blueprint)) {
             return Optional.empty();
         }
@@ -51,8 +51,8 @@ public record CrafterGrid(int size, List<Ingredient> slots, ItemStack result) {
 
     private static Optional<Shape> shapeOf(Recipe<?> recipe) {
         // Create's mechanical crafting recipes are shaped recipes too.
-        if (recipe instanceof ShapedRecipe shaped) {
-            return Optional.of(new Shape(shaped.getWidth(), shaped.getHeight()));
+        if (recipe instanceof IShapedRecipe<?> shaped) {
+            return Optional.of(new Shape(shaped.getRecipeWidth(), shaped.getRecipeHeight()));
         }
         // Crafters can also run shapeless recipes with a single ingredient.
         if (recipe instanceof CraftingRecipe && recipe.getIngredients().size() == 1) {

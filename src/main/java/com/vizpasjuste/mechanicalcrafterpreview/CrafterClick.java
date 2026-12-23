@@ -1,10 +1,12 @@
 package com.vizpasjuste.mechanicalcrafterpreview;
 
 import java.util.Comparator;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import com.google.common.collect.MapMaker;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 
@@ -17,19 +19,23 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /** Right-clicking the front of a Mechanical Crafter while holding the blueprint fills in the pinned recipe. */
 final class CrafterClick {
     /** Create gives these their own use on crafters. */
     private static final Set<ResourceLocation> CREATE_TOOLS = Set.of(
-            ResourceLocation.fromNamespaceAndPath("create", "wrench"),
+            new ResourceLocation("create", "wrench"),
             CrafterFiller.SLOT_COVER,
-            ResourceLocation.fromNamespaceAndPath("create", "mechanical_arm"));
+            new ResourceLocation("create", "mechanical_arm"));
     /** Holding the button clicks again every 4 ticks. Clicks closer together than this count as one. */
     private static final int SAME_CLICK_TICKS = 7;
+    /**
+     * Game time of each player's last click on a crafter with the blueprint. Compares players by identity, because in
+     * singleplayer the one on the client and the one on the server count as equal.
+     */
+    private static final Map<Player, Long> lastClicks = new MapMaker().weakKeys().makeMap();
 
     private CrafterClick() {}
 
@@ -48,26 +54,26 @@ final class CrafterClick {
             return;
         }
         Direction front = level.getBlockState(event.getPos()).getValue(MechanicalCrafterBlock.HORIZONTAL_FACING);
-        Optional<ResourceLocation> pinned = MechanicalCrafterPreview.pinnedRecipe(player);
+        Optional<ResourceLocation> pinned = PinnedRecipe.of(player);
         if (event.getFace() != front || pinned.isEmpty() && !inMainHand
                 || CREATE_TOOLS.contains(BuiltInRegistries.ITEM.getKey(mainHand.getItem()))) {
             return;
         }
 
         long now = level.getGameTime();
-        boolean stillHeld = now - player.getData(MechanicalCrafterPreview.LAST_CRAFTER_CLICK) < SAME_CLICK_TICKS;
+        boolean stillHeld = now - lastClicks.getOrDefault(player, Long.MIN_VALUE / 2) < SAME_CLICK_TICKS;
         // An empty hand takes out the item or cover, as always in Create.
         if (!stillHeld && mainHand.isEmpty() && crafter.craftingItemOrCoverPresent()) {
             return;
         }
-        player.setData(MechanicalCrafterPreview.LAST_CRAFTER_CLICK, now);
+        lastClicks.put(player, now);
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (stillHeld) {
             return;
         }
         // Empty too when the recipe has changed since it was pinned, and no longer exists or fits
-        Optional<Recipe<?>> recipe = pinned.flatMap(level.getRecipeManager()::byKey).<Recipe<?>>map(RecipeHolder::value)
+        Optional<Recipe<?>> recipe = pinned.flatMap(level.getRecipeManager()::byKey).<Recipe<?>>map(r -> r)
                 .filter(r -> BlueprintSize.smallestFor(r).isPresent());
         Optional<Component> message = Optional.empty();
         if (level.isClientSide) {
@@ -84,7 +90,7 @@ final class CrafterClick {
     /** Returns what to tell the player, if anything. */
     private static Optional<Component> fill(Player player, MechanicalCrafterBlockEntity crafter, Direction front,
             Recipe<?> recipe, BlueprintSize size) {
-        return CrafterGrid.of(recipe, size, player.registryAccess())
+        return CrafterGrid.of(recipe, size, player.level().registryAccess())
                 .map(grid -> CrafterFiller.fill(player, crafter, front, grid))
                 .orElseGet(() -> CrafterFiller.message("needs_size", BlueprintSize.smallestFor(recipe).orElseThrow().label()));
     }

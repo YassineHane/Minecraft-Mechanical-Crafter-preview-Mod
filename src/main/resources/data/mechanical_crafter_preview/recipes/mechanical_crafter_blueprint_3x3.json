@@ -5,5 +5,5 @@
     { "item": "create:crafting_blueprint" },
     { "tag": "minecraft:signs" }
   ],
-  "result": { "id": "mechanical_crafter_preview:mechanical_crafter_blueprint_3x3", "count": 1 }
+  "result": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint_3x3", "count": 1 }
 }

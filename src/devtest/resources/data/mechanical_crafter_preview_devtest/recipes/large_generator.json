@@ -1,4 +1,4 @@
-{"type":"create:mechanical_crafting","accept_mirrored":false,"category":"misc","show_notification":false,
-"pattern":[" BEB ","BXXXB","IFDFG","BXKXB"," CLC "],
+{"type":"create:mechanical_crafting","acceptMirrored":false,
+"pattern":["  BEB  "," BXXXB ","BXFDFXB","EIDDDGE","BXFDFXB"," BXKXB ","  CLC  "],
 "key":{"B":{"item":"create:brass_ingot"},"E":{"item":"create:electron_tube"},"X":{"item":"create:brass_casing"},"I":{"item":"minecraft:packed_ice"},"F":{"item":"create:fluid_pipe"},"D":{"item":"create:mechanical_drill"},"G":{"item":"minecraft:magma_block"},"K":{"item":"create:precision_mechanism"},"C":{"item":"create:cogwheel"},"L":{"item":"create:large_cogwheel"}},
-"result":{"id":"create:mechanical_pump","count":1,"components":{"minecraft:item_name":"\"Mechanical Generator\""}}}
+"result":{"item":"create:mechanical_pump","count":1,"nbt":{"display":{"Name":"\"Large Generator\""}}}}

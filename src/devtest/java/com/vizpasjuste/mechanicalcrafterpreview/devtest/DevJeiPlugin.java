@@ -12,7 +12,7 @@ public class DevJeiPlugin implements IModPlugin {
 
     @Override
     public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath("mechanical_crafter_preview_devtest", "jei");
+        return new ResourceLocation("mechanical_crafter_preview_devtest", "jei");
     }
 
     @Override

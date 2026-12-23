@@ -7,8 +7,8 @@
     "C C"
   ],
   "key": {
-    "C": { "tag": "c:ingots/gold" },
+    "C": { "tag": "forge:ingots/gold" },
     "B": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint" }
   },
-  "result": { "id": "mechanical_crafter_preview:mechanical_crafter_blueprint_7x7", "count": 1 }
+  "result": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint_7x7", "count": 1 }
 }

@@ -1,3 +1,12 @@
+## 0.7.0
+
+**Minecraft 1.20.1**
+
+The mod is now also available for Minecraft 1.20.1 with Forge. It does everything the version for Minecraft 1.21.1 does.
+
+- It needs Create 6.0 or newer and JEI 15.40 or newer. If your modpack has an older JEI, update it first.
+- EMI and Sophisticated Backpacks are optional, as before.
+
 ## 0.6.0
 
 **Pin recipes in EMI**

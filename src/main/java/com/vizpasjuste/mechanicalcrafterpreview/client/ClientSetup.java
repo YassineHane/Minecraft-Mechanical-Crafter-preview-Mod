@@ -1,39 +1,29 @@
 package com.vizpasjuste.mechanicalcrafterpreview.client;
 
-import java.util.Arrays;
-
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintItem;
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
 
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 
-@Mod(value = MechanicalCrafterPreview.MOD_ID, dist = Dist.CLIENT)
-public class ClientSetup {
+/** Everything that only exists in the player's game. Never loaded on a dedicated server. */
+public final class ClientSetup {
     /** Vanilla multiplies movement by 0.2 while an item is in use. */
     private static final float USE_ITEM_SLOWDOWN = 0.2F;
 
-    public ClientSetup(IEventBus modBus) {
-        modBus.addListener(ClientSetup::registerExtensions);
+    private ClientSetup() {}
+
+    public static void register(IEventBus modBus) {
         modBus.addListener(ClientSetup::registerModels);
         modBus.addListener(ClientSetup::registerRenderers);
-        NeoForge.EVENT_BUS.addListener(ClientSetup::onClientTick);
-        NeoForge.EVENT_BUS.addListener(ClientSetup::onMovementInput);
-    }
-
-    private static void registerExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(new BlueprintExtensions(), Arrays.stream(BlueprintSize.values())
-                .map(MechanicalCrafterPreview::blueprint).toArray(Item[]::new));
+        MinecraftForge.EVENT_BUS.addListener(ClientSetup::onClientTick);
+        MinecraftForge.EVENT_BUS.addListener(ClientSetup::onMovementInput);
     }
 
     private static void registerModels(ModelEvent.RegisterAdditional event) {
@@ -46,8 +36,10 @@ public class ClientSetup {
         event.registerEntityRenderer(MechanicalCrafterPreview.HANGING_BLUEPRINT.get(), HangingBlueprintRenderer::new);
     }
 
-    private static void onClientTick(ClientTickEvent.Post event) {
-        BlueprintHandPose.tick();
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            BlueprintHandPose.tick();
+        }
     }
 
     /** Runs right before vanilla slows the player down, so this cancels it out. */

@@ -19,7 +19,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -33,7 +35,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * covers the rest.
  */
 final class CrafterFiller {
-    static final ResourceLocation SLOT_COVER = ResourceLocation.fromNamespaceAndPath("create", "crafter_slot_cover");
+    static final ResourceLocation SLOT_COVER = new ResourceLocation("create", "crafter_slot_cover");
     private static final int MAX_NAMES_IN_MESSAGE = 3;
 
     /** A crafter's place in the wall seen from the front, counted from the top left. */
@@ -144,8 +146,25 @@ final class CrafterFiller {
      */
     private static boolean click(Player player, MechanicalCrafterBlockEntity crafter, Direction front, ItemStack item) {
         BlockPos pos = crafter.getBlockPos();
-        return crafter.getBlockState().useItemOn(item, player.level(), player, InteractionHand.MAIN_HAND,
-                new BlockHitResult(pos.getCenter(), front, pos, false)).consumesAction();
+        // Create looks at what is in the hand, so it has to be there for a moment
+        Inventory inventory = player.getInventory();
+        ItemStack held = inventory.items.get(inventory.selected);
+        inventory.items.set(inventory.selected, item);
+        try {
+            return crafter.getBlockState().use(player.level(), player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(pos.getCenter(), front, pos, false)).consumesAction();
+        } finally {
+            ItemStack left = inventory.items.get(inventory.selected);
+            inventory.items.set(inventory.selected, held);
+            if (left != item && !left.isEmpty()) {
+                // The cover that came off went into the empty hand, and the player's game was told so
+                if (player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(
+                            ClientboundContainerSetSlotPacket.PLAYER_INVENTORY, 0, inventory.selected, held));
+                }
+                inventory.placeItemBackInInventory(left);
+            }
+        }
     }
 
     /** The first stack of slot covers in the inventory. Unlike ingredients, creative players must carry one. */
@@ -270,15 +289,15 @@ final class CrafterFiller {
         for (List<ItemStack> stacks : List.of(inventory.items, inventory.offhand)) {
             for (ItemStack stack : stacks) {
                 if (!stack.isEmpty() && ingredient.test(stack)) {
-                    return player.hasInfiniteMaterials() ? stack.copyWithCount(1) : stack.split(1);
+                    return player.getAbilities().instabuild ? stack.copyWithCount(1) : stack.split(1);
                 }
             }
         }
-        ItemStack packed = backpack.take(ingredient, player.hasInfiniteMaterials());
+        ItemStack packed = backpack.take(ingredient, player.getAbilities().instabuild);
         if (!packed.isEmpty()) {
             return packed;
         }
         ItemStack[] options = ingredient.getItems();
-        return player.hasInfiniteMaterials() && options.length > 0 ? options[0].copyWithCount(1) : ItemStack.EMPTY;
+        return player.getAbilities().instabuild && options.length > 0 ? options[0].copyWithCount(1) : ItemStack.EMPTY;
     }
 }

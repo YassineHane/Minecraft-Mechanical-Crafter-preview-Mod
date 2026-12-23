@@ -1,3 +1,0 @@
-{"type":"create:mechanical_crafting","accept_mirrored":false,"category":"misc","show_notification":false,
-"pattern":["AAAAAAAAAA"],
-"key":{"A":{"item":"create:andesite_alloy"}},"result":{"id":"minecraft:diamond","count":1}}

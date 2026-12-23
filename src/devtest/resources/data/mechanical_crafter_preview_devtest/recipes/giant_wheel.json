@@ -1,4 +1,4 @@
-{"type":"create:mechanical_crafting","accept_mirrored":false,"category":"misc","show_notification":false,
+{"type":"create:mechanical_crafting","acceptMirrored":false,
 "pattern":["  AAAAA  "," AAAAAAA ","AAPPPPPAA","AAPSSSPAA","AAPSKSPAA","AAPSSSPAA","AAPPPPPAA"," AAAAAAA ","  AAAAA  "],
 "key":{"A":{"item":"create:andesite_alloy"},"P":{"item":"minecraft:cherry_planks"},"S":{"item":"minecraft:stone"},"K":{"item":"create:precision_mechanism"}},
-"result":{"id":"create:crushing_wheel","count":1,"components":{"minecraft:item_name":"\"Giant Crushing Wheel\""}}}
+"result":{"item":"create:crushing_wheel","count":1,"nbt":{"display":{"Name":"\"Giant Crushing Wheel\""}}}}

@@ -11,6 +11,7 @@ import com.vizpasjuste.mechanicalcrafterpreview.BlueprintItem;
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
+import com.vizpasjuste.mechanicalcrafterpreview.PinnedRecipe;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -21,7 +22,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -30,7 +30,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 
 /**
  * Draws the blueprint in first person and on walls: the board model, then the pinned recipe's result, name and items on top.
@@ -74,8 +73,8 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
     private BlueprintSize cachedSize;
     private Optional<CrafterGrid> cachedGrid = Optional.empty();
 
-    static ModelResourceLocation boardModel(BlueprintSize size) {
-        return ModelResourceLocation.standalone(MechanicalCrafterPreview.id("item/blueprint_board_" + size.label()));
+    static ResourceLocation boardModel(BlueprintSize size) {
+        return MechanicalCrafterPreview.id("item/blueprint_board_" + size.label());
     }
 
     BlueprintRenderer() {
@@ -106,7 +105,7 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
         if (needed.isEmpty()) {
             return;
         }
-        ItemStack result = recipe.getResultItem(player.registryAccess());
+        ItemStack result = recipe.getResultItem(player.level().registryAccess());
         drawTitle(minecraft.font, result, layout, poseStack, buffer, light);
         drawItem(minecraft.getItemRenderer(), player, result, RESULT_CENTER_X, layout.titleCenterY, RESULT_SIZE, poseStack,
                 buffer, light, packedOverlay);
@@ -119,9 +118,9 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
     @Nullable
     private static Recipe<?> pinnedRecipe(LocalPlayer player) {
         // Looked up every time because reloading scripts can replace the recipe behind an id.
-        return MechanicalCrafterPreview.pinnedRecipe(player)
+        return PinnedRecipe.of(player)
                 .flatMap(player.level().getRecipeManager()::byKey)
-                .<Recipe<?>>map(RecipeHolder::value)
+                .<Recipe<?>>map(recipe -> recipe)
                 .orElse(null);
     }
 
@@ -130,7 +129,7 @@ class BlueprintRenderer extends BlockEntityWithoutLevelRenderer {
         if (recipe != cachedRecipe || size != cachedSize) {
             cachedRecipe = recipe;
             cachedSize = size;
-            cachedGrid = CrafterGrid.of(recipe, size, player.registryAccess());
+            cachedGrid = CrafterGrid.of(recipe, size, player.level().registryAccess());
         }
         return cachedGrid;
     }

@@ -7,8 +7,8 @@
     "C C"
   ],
   "key": {
-    "C": { "tag": "c:gems/diamond" },
+    "C": { "tag": "forge:gems/diamond" },
     "B": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint_7x7" }
   },
-  "result": { "id": "mechanical_crafter_preview:mechanical_crafter_blueprint_9x9", "count": 1 }
+  "result": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint_9x9", "count": 1 }
 }

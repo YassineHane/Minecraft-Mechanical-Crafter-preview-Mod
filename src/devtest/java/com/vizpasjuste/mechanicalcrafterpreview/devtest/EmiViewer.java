@@ -27,7 +27,7 @@ class EmiViewer implements RecipeViewer {
     public void show(ResourceLocation category, ResourceLocation recipe) {
         EmiRecipe found = EmiApi.getRecipeManager().getRecipes().stream()
                 .filter(r -> r.getCategory().getId().equals(category))
-                .filter(r -> r.getBackingRecipe() != null && r.getBackingRecipe().id().equals(recipe))
+                .filter(r -> r.getBackingRecipe() != null && r.getBackingRecipe().getId().equals(recipe))
                 .findFirst().orElseThrow(() -> new IllegalStateException("EMI does not list " + recipe + " in " + category));
         EmiApi.displayRecipe(found);
     }

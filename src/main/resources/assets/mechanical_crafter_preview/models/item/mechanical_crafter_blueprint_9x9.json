@@ -1,5 +1,5 @@
 {
-  "loader": "neoforge:separate_transforms",
+  "loader": "forge:separate_transforms",
   "gui_light": "front",
   "textures": { "particle": "mechanical_crafter_preview:item/blueprint_board_back_9x9" },
   "base": { "parent": "mechanical_crafter_preview:item/blueprint_board_9x9" },

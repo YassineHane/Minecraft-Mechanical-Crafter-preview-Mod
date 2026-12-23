@@ -7,8 +7,8 @@
     "C C"
   ],
   "key": {
-    "C": { "tag": "c:ingots/iron" },
+    "C": { "tag": "forge:ingots/iron" },
     "B": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint_3x3" }
   },
-  "result": { "id": "mechanical_crafter_preview:mechanical_crafter_blueprint", "count": 1 }
+  "result": { "item": "mechanical_crafter_preview:mechanical_crafter_blueprint", "count": 1 }
 }

@@ -1,0 +1,4 @@
+{"type":"create:mechanical_crafting","acceptMirrored":false,
+"pattern":["PWWP","SPPC"],
+"key":{"P":{"tag":"minecraft:planks"},"W":{"tag":"minecraft:wool"},"S":{"item":"minecraft:shield"},"C":{"item":"minecraft:chest"}},
+"result":{"item":"minecraft:polished_blackstone_brick_stairs","count":12,"nbt":{"display":{"Name":"\"Reinforced Polished Blackstone Brick Stairs Deluxe\""}}}}

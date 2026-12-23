@@ -1,16 +1,16 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.151'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.151'
 }
 
 version = mod_version
 group = mod_group_id
 
 base {
-    archivesName = "${mod_id}-neoforge-${minecraft_version}"
+    archivesName = "${mod_id}-forge-${minecraft_version}"
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 repositories {
     exclusiveContent {
@@ -25,7 +25,12 @@ repositories {
         filter {
             includeGroup "com.simibubi.create"
             includeGroup "net.createmod.ponder"
+            includeGroup "dev.engine-room.flywheel"
         }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.tterrag.com' } }
+        filter { includeGroup 'com.tterrag.registrate' }
     }
     exclusiveContent {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
@@ -43,18 +48,30 @@ sourceSets {
         compileClasspath += main.output
         runtimeClasspath += main.output
     }
-    // Has no code: it is what the test game with EMI runs on, the normal one plus EMI
+    // Have no code: they are what the test games with EMI and with backpacks run on, the normal one plus those mods
     emiGame
+    backpackGame
 }
 
 configurations {
+    localRuntime
     runtimeClasspath.extendsFrom localRuntime
     devtestCompileClasspath.extendsFrom compileClasspath
     emiGameRuntimeClasspath.extendsFrom runtimeClasspath
+    backpackGameRuntimeClasspath.extendsFrom runtimeClasspath
 }
 
-neoForge {
-    version = project.neo_version
+// Mods for Minecraft 1.20.1 must be translated to readable names before the test game can use them.
+// This makes a "mod..." version of each of these, for the dependencies below.
+obfuscation {
+    createRemappingConfiguration(configurations.localRuntime)
+    createRemappingConfiguration(configurations.devtestCompileOnly)
+    createRemappingConfiguration(configurations.emiGameRuntimeOnly)
+    createRemappingConfiguration(configurations.backpackGameRuntimeOnly)
+}
+
+legacyForge {
+    version = project.forge_version
 
     parchment {
         mappingsVersion = project.parchment_mappings_version
@@ -74,20 +91,21 @@ neoForge {
         // Normal test game: Minecraft + Create + JEI + this mod
         client {
             client()
+            gameDirectory = project.file('run-1.20.1/client')
             loadedMods = [mods."${mod_id}"]
         }
         // The same with EMI, which replaces JEI's screens but still needs JEI for Create's recipes
         clientEmi {
             client()
             sourceSet = sourceSets.emiGame
-            gameDirectory = project.file('run-emi')
+            gameDirectory = project.file('run-1.20.1/emi')
             loadedMods = [mods."${mod_id}"]
         }
-        // Plays through the mod by itself and saves screenshots in run-devtest/screenshots.
+        // Plays through the mod by itself and saves screenshots in run-1.20.1/devtest/screenshots.
         // Only one part of it: -Ppart=recipes, pin, board, walls, hang or persistence
         clientAutotest {
             client()
-            gameDirectory = project.file('run-devtest')
+            gameDirectory = project.file('run-1.20.1/devtest')
             systemProperty 'devtest.part', project.findProperty('part') ?: 'all'
             programArguments.addAll '--width', '1280', '--height', '720'
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
@@ -96,36 +114,23 @@ neoForge {
         clientAutotestEmi {
             client()
             sourceSet = sourceSets.emiGame
-            gameDirectory = project.file('run-devtest-emi')
+            gameDirectory = project.file('run-1.20.1/devtest-emi')
             systemProperty 'devtest.part', project.findProperty('part') ?: 'pin'
             programArguments.addAll '--width', '1280', '--height', '720'
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
-        // Takes pictures for the mod's page. First copy the jars of Create Cobblestone,
-        // Create: More Propulsion, Sable and Create Aeronautics to run-photos/mods
-        clientPhotos {
+        // Only fills crafters from Sophisticated Backpacks
+        clientAutotestBackpacks {
             client()
-            gameDirectory = project.file("run-photos")
-            systemProperty "devtest.part", "photos"
-            programArguments.addAll "--width", "1600", "--height", "900"
-            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
-        }
-        // Tests with the modpack. First copy its mods, config, kubejs, defaultconfigs, shaderpacks, local and data folders
-        // and options.txt to run-pack, and delete the Create and JEI jars there (the test game brings its own)
-        clientAutotestPack {
-            client()
-            gameDirectory = project.file("run-pack")
-            systemProperty "devtest.part", "pack"
-            // JEI++ puts one more button below the pin
-            systemProperty "devtest.buttonIndex", "2"
-            // Create: Numismatics only accepts this path as a URI
-            systemProperty "log4j2.configurationFile", project.layout.buildDirectory.file("moddev/clientAutotestPackLog4j2.xml").get().asFile.toURI().toString()
-            programArguments.addAll "--width", "1280", "--height", "720"
+            sourceSet = sourceSets.backpackGame
+            gameDirectory = project.file('run-1.20.1/devtest-backpacks')
+            systemProperty 'devtest.part', 'backpacks'
+            programArguments.addAll '--width', '1280', '--height', '720'
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
         server {
             server()
-            gameDirectory = project.file('run-server')
+            gameDirectory = project.file('run-1.20.1/server')
             programArgument '--nogui'
             loadedMods = [mods."${mod_id}"]
         }
@@ -136,20 +141,32 @@ neoForge {
 }
 
 dependencies {
-    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
-    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
-    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
-    // Part of the Create jar, but only visible to the compiler when listed here
-    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    modCompileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    modCompileOnly "mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"
+    modCompileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+    // Part of the Create jar that players use, but separate here
+    modCompileOnly("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}") { transitive = false }
     // Optional for players: only needed for the pin button in EMI
-    compileOnly("dev.emi:emi-neoforge:${emi_version}:api") { transitive = false }
+    modCompileOnly("dev.emi:emi-forge:${emi_version}:api") { transitive = false }
     // Optional for players: only needed to find the backpack they are using
-    compileOnly("maven.modrinth:sophisticated-backpacks:${sophisticated_backpacks_version}") { transitive = false }
-    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
-    localRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
-    emiGameRuntimeOnly("dev.emi:emi-neoforge:${emi_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:sophisticated-backpacks:${sophisticated_backpacks_version}") { transitive = false }
+
+    modLocalRuntime "mezz.jei:jei-${minecraft_version}-forge:${jei_version}"
+    // JEI needs this one, and mod dependencies do not bring their own along
+    modLocalRuntime "net.mezzdev.config:mezz_config-${minecraft_version}-forge:${mezz_config_version}"
+    modLocalRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+    // These too are part of the Create jar that players use
+    modLocalRuntime("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}") { transitive = false }
+    modLocalRuntime("dev.engine-room.flywheel:flywheel-forge-${minecraft_version}:${flywheel_version}") { transitive = false }
+    modLocalRuntime("com.tterrag.registrate:Registrate:${registrate_version}") { transitive = false }
+    localRuntime "io.github.llamalad7:mixinextras-forge:${mixinextras_version}"
+
+    modEmiGameRuntimeOnly("dev.emi:emi-forge:${emi_version}") { transitive = false }
     // The test also looks inside EMI's screens
-    devtestCompileOnly("dev.emi:emi-neoforge:${emi_version}") { transitive = false }
+    modDevtestCompileOnly("dev.emi:emi-forge:${emi_version}") { transitive = false }
+    modBackpackGameRuntimeOnly("maven.modrinth:sophisticated-backpacks:${sophisticated_backpacks_version}") { transitive = false }
+    modBackpackGameRuntimeOnly("maven.modrinth:sophisticated-core:${sophisticated_core_version}") { transitive = false }
+    modBackpackGameRuntimeOnly("maven.modrinth:curios:${curios_version}") { transitive = false }
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
@@ -168,7 +185,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     into 'build/generated/sources/modMetadata'
 }
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+legacyForge.ideSyncTask generateModMetadata
 
 jar {
     from('LICENSE')

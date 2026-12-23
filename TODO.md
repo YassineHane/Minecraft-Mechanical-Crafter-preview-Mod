@@ -1,8 +1,9 @@
-# TODO
+# TODO (Minecraft 1.20.1)
 
-Version 0.6.0 builds and loads in a test game with Create 6.0.10, JEI 19.76.1 and EMI 1.1.24.
-All 59 checks of the automatic test pass
-(`gradlew runClientAutotest`, about a minute and a half).
+Version 0.7.0 builds and loads in a test game with Forge 47.4.32, Create 6.0.8, JEI 15.75.0 and EMI 1.1.24.
+All 59 checks of the automatic test pass (`gradlew runClientAutotest`, about a minute and a half), and so do the 7 with EMI
+(`gradlew runClientAutotestEmi`) and the 7 with Sophisticated Backpacks (`gradlew runClientAutotestBackpacks`).
+It also compiles with Create 6.0.0, JEI 15.40 and EMI 1.1.12, but has not been played with those.
 
 ## Confirmed in the test game
 - The pin button in JEI and in EMI pins a recipe, replaces the previous one, and unpins when clicked again
@@ -19,10 +20,6 @@ All 59 checks of the automatic test pass
 - Covers in the way of the recipe go back to the inventory, or to crafters it leaves empty
 - Filling also works with slot covers, in creative mode and on walls facing any direction
 - Problems are explained above the hotbar: missing items, no room, other items in the way, still working, nothing pinned
-- In a copy of the "Create - Beginner to Master" pack, with Sodium, shaders and JEI++: pinning and filling its own recipes,
-  gold and diamond backpacks included. An upgraded backpack is the one you carried
-  (the first one in the inventory, if there are several)
-  (13 checks with the backpack ones below, `gradlew runClientAutotestPack`, needs a copy of the pack in `run-pack`, see build.gradle)
 - With Sophisticated Backpacks: items and slot covers missing from the inventory come from the active backpack, worn in the
   back slot or carried. Other backpacks are left alone, creative mode uses nothing up, and a backpack being upgraded goes
   in after the items inside it
@@ -33,7 +30,7 @@ All 59 checks of the automatic test pass
   7x7 and 9x9 in a crafting table, not in Mechanical Crafters
 - Every size of blueprint fills and covers a wall of its own size, and the crafters then make the recipe. With one in each
   hand the larger one counts. One that is too small says which size is needed. They come back off a wall as the same size
-- The mod loads on a dedicated server and the server starts (nobody has joined one yet)
+- The released jar loads on a dedicated Forge server with the normal Create jar (nobody has joined one yet)
 
 ## Confirmed by looking at the test screenshots (1280x720, GUI scale 2)
 - The result's icon, the recipe name and the items are drawn correctly on the board, by day and at night, in either hand
@@ -50,7 +47,9 @@ All 59 checks of the automatic test pass
 - [ ] Tilt the board up in third person. It is held flat like a tray, so from the front it is seen edge-on (fine for now)
 
 ## Not covered by the automatic test
-- [ ] EMI together with TooManyRecipeViewers instead of JEI, and EMI inside the modpack
+- [ ] The released jar in a normal game (the test game uses the same code, but not the jar)
+- [ ] Playing in a modpack for 1.20.1, with KubeJS recipes, shaders or Embeddium
+- [ ] EMI together with TooManyRecipeViewers instead of JEI
 - [ ] Playing on a dedicated server with two players (the friend must not see your recipe,
   and each must see their own on a blueprint on the wall)
 - [ ] Using Create's wrench, slot cover or mechanical arm on a crafter while holding the blueprint with a recipe pinned

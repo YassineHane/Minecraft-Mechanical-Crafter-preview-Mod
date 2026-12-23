@@ -5,14 +5,12 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerEntity;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -23,7 +21,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** A blueprint on a wall, like a 1x1 painting. Everyone sees their own pinned recipe on it. */
@@ -31,7 +28,8 @@ public class HangingBlueprint extends HangingEntity {
     /** The item that was hung, so that taking it down gives back the same one (name included). */
     private static final EntityDataAccessor<ItemStack> ITEM =
             SynchedEntityData.defineId(HangingBlueprint.class, EntityDataSerializers.ITEM_STACK);
-    private static final double DEPTH = 1 / 16D;
+    /** In pixels, 16 to a block. */
+    private static final int SIZE = 16;
 
     public HangingBlueprint(EntityType<? extends HangingBlueprint> type, Level level) {
         super(type, level);
@@ -44,8 +42,8 @@ public class HangingBlueprint extends HangingEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(ITEM, new ItemStack(MechanicalCrafterPreview.blueprint(BlueprintSize.FIVE)));
+    protected void defineSynchedData() {
+        entityData.define(ITEM, new ItemStack(MechanicalCrafterPreview.blueprint(BlueprintSize.FIVE)));
     }
 
     public ItemStack getItem() {
@@ -62,7 +60,7 @@ public class HangingBlueprint extends HangingEntity {
             ItemStack item = getItem().copy();
             discard();
             playSound(SoundEvents.PAINTING_BREAK, 1, 1);
-            if (player.hasInfiniteMaterials() && player.getInventory().contains(item)) {
+            if (player.getAbilities().instabuild && player.getInventory().contains(item)) {
                 return InteractionResult.SUCCESS;
             }
             if (player.getItemInHand(hand).isEmpty()) {
@@ -81,7 +79,7 @@ public class HangingBlueprint extends HangingEntity {
             return;
         }
         playSound(SoundEvents.PAINTING_BREAK, 1, 1);
-        if (!(breaker instanceof Player player && player.hasInfiniteMaterials())) {
+        if (!(breaker instanceof Player player && player.getAbilities().instabuild)) {
             spawnAtLocation(getItem().copy());
         }
     }
@@ -97,24 +95,28 @@ public class HangingBlueprint extends HangingEntity {
     }
 
     @Override
-    protected AABB calculateBoundingBox(BlockPos pos, Direction facing) {
-        Vec3 center = Vec3.atCenterOf(pos).relative(facing, (DEPTH - 1) / 2);
-        boolean alongX = facing.getAxis() == Direction.Axis.X;
-        return AABB.ofSize(center, alongX ? DEPTH : 1, 1, alongX ? 1 : DEPTH);
+    public int getWidth() {
+        return SIZE;
+    }
+
+    @Override
+    public int getHeight() {
+        return SIZE;
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putByte("Facing", (byte) direction.get2DDataValue());
-        tag.put("Item", getItem().save(registryAccess()));
+        tag.put("Item", getItem().save(new CompoundTag()));
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("Item", Tag.TAG_COMPOUND)) {
-            ItemStack.parse(registryAccess(), tag.getCompound("Item")).ifPresent(item -> entityData.set(ITEM, item));
+        ItemStack item = ItemStack.of(tag.getCompound("Item"));
+        if (!item.isEmpty()) {
+            entityData.set(ITEM, item);
         }
         setDirection(Direction.from2DDataValue(tag.getByte("Facing")));
     }
@@ -127,7 +129,7 @@ public class HangingBlueprint extends HangingEntity {
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
         setPos(x, y, z);
     }
 
@@ -137,7 +139,7 @@ public class HangingBlueprint extends HangingEntity {
     }
 
     @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
         return new ClientboundAddEntityPacket(this, direction.get3DDataValue(), getPos());
     }
 

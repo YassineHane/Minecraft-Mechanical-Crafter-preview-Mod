@@ -10,7 +10,8 @@ import org.jetbrains.annotations.Nullable;
 import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
-import com.vizpasjuste.mechanicalcrafterpreview.PinRecipePayload;
+import com.vizpasjuste.mechanicalcrafterpreview.PinRecipePacket;
+import com.vizpasjuste.mechanicalcrafterpreview.PinnedRecipe;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -18,8 +19,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.item.crafting.Recipe;
 
 /**
  * What the pin button next to a recipe does and says, whichever recipe viewer shows it. To support another viewer, add a
@@ -31,17 +31,17 @@ public final class RecipePin {
 
     /** Create's own ids. Viewers that take over its recipes keep them. */
     private static final Set<ResourceLocation> CRAFTER_CATEGORIES = Set.of(
-            ResourceLocation.fromNamespaceAndPath("create", "mechanical_crafting"),
+            new ResourceLocation("create", "mechanical_crafting"),
             // Regular shaped recipes made in crafters, including any that are too big for a crafting table
-            ResourceLocation.fromNamespaceAndPath("create", "automatic_shaped"));
+            new ResourceLocation("create", "automatic_shaped"));
 
-    private final RecipeHolder<?> recipe;
+    private final Recipe<?> recipe;
     /** The smallest blueprint that can show the recipe. Empty when none can. */
     private final Optional<BlueprintSize> needed;
 
-    private RecipePin(RecipeHolder<?> recipe) {
+    private RecipePin(Recipe<?> recipe) {
         this.recipe = recipe;
-        this.needed = BlueprintSize.smallestFor(recipe.value());
+        this.needed = BlueprintSize.smallestFor(recipe);
     }
 
     /**
@@ -51,8 +51,8 @@ public final class RecipePin {
      * @param recipe   the game's recipe behind what the viewer shows, or anything else if there is none
      */
     public static Optional<RecipePin> of(ResourceLocation category, @Nullable Object recipe) {
-        return CRAFTER_CATEGORIES.contains(category) && recipe instanceof RecipeHolder<?> holder
-                && CrafterGrid.hasLayout(holder.value()) ? Optional.of(new RecipePin(holder)) : Optional.empty();
+        return CRAFTER_CATEGORIES.contains(category) && recipe instanceof Recipe<?> found
+                && CrafterGrid.hasLayout(found) ? Optional.of(new RecipePin(found)) : Optional.empty();
     }
 
     /** False when the recipe is too large for every blueprint. The button is greyed out then. */
@@ -63,13 +63,21 @@ public final class RecipePin {
     public boolean isPinned() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null
-                && MechanicalCrafterPreview.pinnedRecipe(player).filter(recipe.id()::equals).isPresent();
+                && PinnedRecipe.of(player).filter(recipe.getId()::equals).isPresent();
+    }
+
+    /** The server says what the player has pinned now. */
+    public static void receive(Optional<ResourceLocation> recipe) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            PinnedRecipe.set(player, recipe);
+        }
     }
 
     /** Pins the recipe, or unpins it if it is the pinned one. */
     public void toggle() {
         if (canPin()) {
-            PacketDistributor.sendToServer(new PinRecipePayload(isPinned() ? Optional.empty() : Optional.of(recipe.id())));
+            new PinRecipePacket(isPinned() ? Optional.empty() : Optional.of(recipe.getId())).sendToServer();
         }
     }
 

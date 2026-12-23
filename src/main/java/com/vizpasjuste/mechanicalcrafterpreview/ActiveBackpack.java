@@ -7,10 +7,10 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.EmptyItemHandler;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.wrapper.EmptyHandler;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
 
 /**
@@ -18,7 +18,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
  * Other backpacks are never used. Empty when there is none or the mod isn't installed.
  */
 record ActiveBackpack(ItemStack stack, IItemHandler contents) {
-    private static final ActiveBackpack NONE = new ActiveBackpack(ItemStack.EMPTY, EmptyItemHandler.INSTANCE);
+    private static final ActiveBackpack NONE = new ActiveBackpack(ItemStack.EMPTY, EmptyHandler.INSTANCE);
 
     /** Only loaded when the mod is there. */
     private static final class Finder {
@@ -38,7 +38,7 @@ record ActiveBackpack(ItemStack stack, IItemHandler contents) {
         }
         try {
             ItemStack stack = Finder.find(player);
-            IItemHandler contents = stack.getCapability(Capabilities.ItemHandler.ITEM);
+            IItemHandler contents = stack.getCapability(ForgeCapabilities.ITEM_HANDLER).orElse(null);
             return contents == null ? NONE : new ActiveBackpack(stack, contents);
         } catch (LinkageError | RuntimeException e) {
             // Not an official API, so another version may differ. The inventory still works.

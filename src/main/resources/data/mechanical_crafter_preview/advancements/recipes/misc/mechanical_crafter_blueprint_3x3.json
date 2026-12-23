@@ -3,7 +3,7 @@
   "criteria": {
     "has_mechanical_crafter": {
       "trigger": "minecraft:inventory_changed",
-      "conditions": { "items": [{ "items": "create:mechanical_crafter" }] }
+      "conditions": { "items": [{ "items": ["create:mechanical_crafter"] }] }
     },
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
