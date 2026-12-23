@@ -44,7 +44,8 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 
 /**
  * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the clientAutotest runs in
- * build.gradle, which each play one part: main, fill (filling crafters), hang (on walls) or pack (inside a copy of the modpack).
+ * build.gradle, which each play one part: main, fill (filling crafters), hang (on walls), pack (inside a copy of the modpack)
+ * or photos (only takes pictures for the mod's page).
  */
 @Mod(value = "mechanical_crafter_preview_devtest", dist = Dist.CLIENT)
 public class AutoTest {
@@ -134,6 +135,8 @@ public class AutoTest {
             command("fill -2 -60 0 2 -56 0 create:mechanical_crafter[facing=south]");
             if (part.equals("pack")) {
                 packRecipes();
+            } else if (part.equals("photos")) {
+                photos();
             } else if (part.equals("hang")) {
                 hangOnWall();
             } else {
@@ -300,6 +303,65 @@ public class AutoTest {
     }
 
     // --- actions
+
+    /** Pictures for the mod's page, with the real Mechanical Generator from Create Cobblestone. */
+    private void photos() {
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) -> event.setCanceled(true));
+        client(() -> {
+            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getToasts().clear();
+        });
+        command("gamemode creative");
+        command("time set 3000");
+        setPinned("mechanical_crafter_preview_devtest:generator_photo");
+        fillForPhoto(GENERATOR_WALL);
+        raisedPhoto("photo_raised");
+
+        // For the logo: a made-up recipe with only vanilla items, in front of crafters and of vanilla blocks
+        setPinned("mechanical_crafter_preview_devtest:vanilla_photo");
+        fillForPhoto(".DND./DEGED/LGRGL/DEGED/.OOO.");
+        raisedPhoto("photo_vanilla_recipe");
+        command("fill 38 -60 0 46 -56 0 minecraft:air");
+        command("fill 40 -60 0 44 -56 0 minecraft:crafting_table");
+        command("kill @e[type=item]"); // Fell out of the crafters
+        raisedPhoto("photo_vanilla_only");
+        setPinned("mechanical_crafter_preview_devtest:generator_photo");
+
+        // On a stone wall, seen from 30 degrees to the side
+        command("fill 14 -60 0 26 -55 0 minecraft:stone");
+        stand(20.5, 3.0);
+        sleep(500);
+        sneakClick();
+        check("photos: blueprint hangs on the wall", hung() == 1);
+        double distance = 1.6;
+        double angle = Math.toRadians(30);
+        command("tp @s " + (20.5 + distance * Math.sin(angle)) + " -60 " + (1 + distance * Math.cos(angle)) + " 150 4");
+        client(() -> mc.options.hideGui = true);
+        sleep(1500);
+        shot("photo_hung_30_degrees");
+        client(() -> mc.options.hideGui = false);
+    }
+
+    /** Crafters holding the pinned recipe, with a wooden wall behind them. */
+    private void fillForPhoto(String expected) {
+        connectedWall();
+        command("fill 36 -60 -1 48 -55 -1 minecraft:spruce_planks");
+        faceWall();
+        carry(blueprint(), ItemStack.EMPTY);
+        click();
+        check("photos: crafters are filled (" + wall() + ")", wall().equals(expected));
+    }
+
+    private void raisedPhoto(String name) {
+        // Out of reach, or the click would go to the crafter
+        command("tp @s 42.5 -60 7.0 180 0");
+        sleep(1000);
+        raise(true);
+        check("photos: blueprint is raised", fromClient(() -> mc.player.isUsingItem()));
+        sleep(1000);
+        shot(name);
+        raise(false);
+    }
 
     /** Hanging the blueprint on a wall and taking it back. */
     private void hangOnWall() {
