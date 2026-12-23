@@ -100,7 +100,8 @@ neoForge {
             programArguments.addAll "--width", "1280", "--height", "720"
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
-        // Takes pictures for the mod's page. First copy the Create Cobblestone jar to run-photos/mods
+        // Takes pictures for the mod's page. First copy the jars of Create Cobblestone,
+        // Create: More Propulsion, Sable and Create Aeronautics to run-photos/mods
         clientPhotos {
             client()
             gameDirectory = project.file("run-photos")

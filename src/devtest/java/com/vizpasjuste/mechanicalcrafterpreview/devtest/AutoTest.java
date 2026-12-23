@@ -313,7 +313,7 @@ public class AutoTest {
 
     // --- actions
 
-    /** Pictures for the mod's page, with the real Mechanical Generator from Create Cobblestone. */
+    /** Pictures for the mod's page, with real recipes from Create Cobblestone and Create: More Propulsion. */
     private void photos() {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) -> event.setCanceled(true));
         client(() -> {
@@ -325,6 +325,20 @@ public class AutoTest {
         setPinned("mechanical_crafter_preview_devtest:generator_photo");
         fillForPhoto(GENERATOR_WALL);
         raisedPhoto("photo_raised");
+
+        // The largest blueprint, from far enough away to see the whole wall
+        setPinned("morepropulsion:mechanical_crafting/monstrous_turbine");
+        sizedWall(9);
+        command("fill 57 -60 -1 71 -50 -1 minecraft:spruce_planks");
+        carry(blueprint(BlueprintSize.NINE), ItemStack.EMPTY);
+        click();
+        check("photos: 9x9 wall is filled (" + sizedItems(9) + " items)", sizedItems(9) == 57);
+        command("tp @s 66.0 -60 12.0 180 0");
+        sleep(1000);
+        raise(true);
+        sleep(1000);
+        shot("photo_raised_9x9");
+        raise(false);
 
         // For the logo: a made-up recipe with only vanilla items, in front of crafters and of vanilla blocks
         setPinned("mechanical_crafter_preview_devtest:vanilla_photo");
