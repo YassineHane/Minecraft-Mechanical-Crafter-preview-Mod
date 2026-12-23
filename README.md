@@ -1,9 +1,9 @@
 # Mechanical Crafter Preview
 
-A NeoForge 1.21.1 mod for [Create](https://modrinth.com/mod/create). Pin a Mechanical Crafter recipe in JEI and
+A NeoForge 1.21.1 mod for [Create](https://modrinth.com/mod/create). Pin a Mechanical Crafter recipe in JEI or EMI and
 read it off a blueprint in your hand or on a wall, then right-click the crafters to fill it in from your inventory.
 
-- Click the pin next to a Mechanical Crafting recipe (up to 9x9) in JEI.
+- Click the pin next to a Mechanical Crafting recipe (up to 9x9) in JEI or EMI.
 - Hold a Mechanical Crafter Blueprint in either hand to see the recipe. Hold right-click to raise it.
 - There are four blueprints: 3x3, 5x5, 7x7 and 9x9. One that is too small for the pinned recipe tells you which you need.
 - Right-click the front of a Mechanical Crafter to put the recipe's items from your inventory into the connected
@@ -21,12 +21,17 @@ read it off a blueprint in your hand or on a wall, then right-click the crafters
   make the next size: iron ingots in the four corners for 5x5, gold ingots for 7x7, diamonds for 9x9.
   Mechanical Crafters can't make these upgrades.
 
-Needs Create and JEI 19.27 or newer. On a server, both the server and the players need the mod.
+Needs Create and JEI 19.27 or newer. EMI is optional, and needs JEI next to it: that is where it gets Create's recipes from.
+On a server, both the server and the players need the mod.
 
 ## Building
 With a Java 21 JDK: `gradlew build`. The mod file appears in `build/libs`.
 
 The automatic test plays through the mod in a real game window, in about a minute and a half: `gradlew runClientAutotest`
-(needs about 3 GB of free memory). To play only one part of it, add `-Ppart=recipes`, `board`, `walls`, `hang` or `persistence`.
-The results are the `AUTOTEST` lines in `run-devtest/logs/latest.log`.
+(needs about 3 GB of free memory). To play only one part of it, add `-Ppart=recipes`, `pin`, `board`, `walls`, `hang` or `persistence`.
+`gradlew runClientAutotestEmi` tests the pin button in EMI, in under a minute. `gradlew runClientEmi` is a normal test game with EMI.
+The results are the `AUTOTEST` lines in `logs/latest.log` in `run-devtest` or `run-devtest-emi`.
 See [TODO.md](TODO.md) for what is still untested.
+
+To support another recipe viewer, add a plugin for it like the ones in the `jei` and `emi` packages. They only draw the pin
+button; what it does and says is in `RecipePin`.

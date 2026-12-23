@@ -31,6 +31,10 @@ repositories {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
     }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.terraformersmc.com/releases' } }
+        filter { includeGroup 'dev.emi' }
+    }
 }
 
 // Dev-only code that drives the test game and takes screenshots. Never part of the released jar.
@@ -39,11 +43,14 @@ sourceSets {
         compileClasspath += main.output
         runtimeClasspath += main.output
     }
+    // Has no code: it is what the test game with EMI runs on, the normal one plus EMI
+    emiGame
 }
 
 configurations {
     runtimeClasspath.extendsFrom localRuntime
     devtestCompileClasspath.extendsFrom compileClasspath
+    emiGameRuntimeClasspath.extendsFrom runtimeClasspath
 }
 
 neoForge {
@@ -69,12 +76,28 @@ neoForge {
             client()
             loadedMods = [mods."${mod_id}"]
         }
+        // The same with EMI, which replaces JEI's screens but still needs JEI for Create's recipes
+        clientEmi {
+            client()
+            sourceSet = sourceSets.emiGame
+            gameDirectory = project.file('run-emi')
+            loadedMods = [mods."${mod_id}"]
+        }
         // Plays through the mod by itself and saves screenshots in run-devtest/screenshots.
-        // Only one part of it: -Ppart=recipes, board, walls, hang or persistence
+        // Only one part of it: -Ppart=recipes, pin, board, walls, hang or persistence
         clientAutotest {
             client()
             gameDirectory = project.file('run-devtest')
             systemProperty 'devtest.part', project.findProperty('part') ?: 'all'
+            programArguments.addAll '--width', '1280', '--height', '720'
+            loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
+        }
+        // Only pins recipes, in EMI. The rest of the mod doesn't depend on the recipe viewer
+        clientAutotestEmi {
+            client()
+            sourceSet = sourceSets.emiGame
+            gameDirectory = project.file('run-devtest-emi')
+            systemProperty 'devtest.part', project.findProperty('part') ?: 'pin'
             programArguments.addAll '--width', '1280', '--height', '720'
             loadedMods = [mods."${mod_id}", mods."${mod_id}_devtest"]
         }
@@ -118,10 +141,15 @@ dependencies {
     compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
     // Part of the Create jar, but only visible to the compiler when listed here
     compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    // Optional for players: only needed for the pin button in EMI
+    compileOnly("dev.emi:emi-neoforge:${emi_version}:api") { transitive = false }
     // Optional for players: only needed to find the backpack they are using
     compileOnly("maven.modrinth:sophisticated-backpacks:${sophisticated_backpacks_version}") { transitive = false }
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     localRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
+    emiGameRuntimeOnly("dev.emi:emi-neoforge:${emi_version}") { transitive = false }
+    // The test also looks inside EMI's screens
+    devtestCompileOnly("dev.emi:emi-neoforge:${emi_version}") { transitive = false }
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

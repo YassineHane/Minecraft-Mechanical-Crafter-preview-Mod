@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Sent when the player clicks the pin button in JEI. Empty means unpin. */
+/** Sent when the player clicks the pin button next to a recipe. Empty means unpin. */
 public record PinRecipePayload(Optional<ResourceLocation> recipe) implements CustomPacketPayload {
     public static final Type<PinRecipePayload> TYPE = new Type<>(MechanicalCrafterPreview.id("pin_recipe"));
     public static final StreamCodec<ByteBuf, PinRecipePayload> STREAM_CODEC =

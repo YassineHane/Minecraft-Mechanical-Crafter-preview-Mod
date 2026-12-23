@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="vizpasjuste"
 description='''
-Pin a Mechanical Crafter recipe in JEI and read it off a blueprint in your hand or on a wall. Right-click the crafters with it to fill in the recipe from your inventory or your Sophisticated Backpacks backpack.
+Pin a Mechanical Crafter recipe in JEI or EMI and read it off a blueprint in your hand or on a wall. Right-click the crafters with it to fill in the recipe from your inventory or your Sophisticated Backpacks backpack.
 '''
 
 [[dependencies.${mod_id}]]
@@ -32,10 +32,18 @@ Pin a Mechanical Crafter recipe in JEI and read it off a blueprint in your hand 
     ordering="NONE"
     side="BOTH"
 
-# Recipes are pinned from JEI. 19.27 is the first version where mods can add recipe buttons.
+# Also needed with EMI, which gets Create's recipes from JEI. 19.27 is the first version where mods can add recipe buttons.
 [[dependencies.${mod_id}]]
     modId="jei"
     type="required"
     versionRange="[19.27.0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+# 1.1.12 is the first version for Minecraft 1.21.1
+[[dependencies.${mod_id}]]
+    modId="emi"
+    type="optional"
+    versionRange="[1.1.12,)"
     ordering="NONE"
     side="CLIENT"

@@ -99,7 +99,9 @@ public class BlueprintItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         for (String line : List.of("pin", "raise", "fill", "hang")) {
-            tooltip.add(Component.translatable("tooltip." + MechanicalCrafterPreview.MOD_ID + "." + line)
+            // Only the first line names the recipe viewer
+            tooltip.add(Component.translatable("tooltip." + MechanicalCrafterPreview.MOD_ID + "." + line,
+                    MechanicalCrafterPreview.recipeViewerName())
                     .withStyle(ChatFormatting.GRAY));
         }
     }

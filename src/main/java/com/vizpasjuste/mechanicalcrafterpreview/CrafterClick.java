@@ -17,6 +17,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
@@ -62,24 +63,29 @@ final class CrafterClick {
         player.setData(MechanicalCrafterPreview.LAST_CRAFTER_CLICK, now);
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
-        if (level.isClientSide || stillHeld) {
+        if (stillHeld) {
             return;
         }
-        pinned.flatMap(level.getRecipeManager()::byKey)
-                .map(holder -> fill(player, crafter, front, holder.value(), size.get()))
-                .orElseGet(() -> CrafterFiller.message("nothing_pinned"))
-                .ifPresent(text -> player.displayClientMessage(text, true));
+        // Empty too when the recipe has changed since it was pinned, and no longer exists or fits
+        Optional<Recipe<?>> recipe = pinned.flatMap(level.getRecipeManager()::byKey).<Recipe<?>>map(RecipeHolder::value)
+                .filter(r -> BlueprintSize.smallestFor(r).isPresent());
+        Optional<Component> message = Optional.empty();
+        if (level.isClientSide) {
+            // Only the player's own game knows which recipe viewer it has
+            if (recipe.isEmpty()) {
+                message = CrafterFiller.message("nothing_pinned", MechanicalCrafterPreview.recipeViewerName());
+            }
+        } else if (recipe.isPresent()) {
+            message = fill(player, crafter, front, recipe.get(), size.get());
+        }
+        message.ifPresent(text -> player.displayClientMessage(text, true));
     }
 
     /** Returns what to tell the player, if anything. */
     private static Optional<Component> fill(Player player, MechanicalCrafterBlockEntity crafter, Direction front,
             Recipe<?> recipe, BlueprintSize size) {
-        Optional<BlueprintSize> needed = BlueprintSize.smallestFor(recipe);
-        if (needed.isEmpty()) {
-            return CrafterFiller.message("nothing_pinned"); // The recipe has changed since it was pinned
-        }
         return CrafterGrid.of(recipe, size, player.registryAccess())
                 .map(grid -> CrafterFiller.fill(player, crafter, front, grid))
-                .orElseGet(() -> CrafterFiller.message("needs_size", needed.get().label()));
+                .orElseGet(() -> CrafterFiller.message("needs_size", BlueprintSize.smallestFor(recipe).orElseThrow().label()));
     }
 }

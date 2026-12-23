@@ -1,3 +1,12 @@
+## 0.6.0
+
+**Pin recipes in EMI**
+
+If you use EMI, the pin button is now there too, to the right of each Mechanical Crafting recipe. It works the same as in JEI.
+
+- The blueprint's texts name the one you use, JEI or EMI.
+- EMI is optional. Keep JEI installed next to it, because EMI gets Create's recipes from JEI.
+
 ## 0.5.0
 
 **Four sizes of blueprint**

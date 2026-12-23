@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
@@ -87,6 +88,11 @@ public class MechanicalCrafterPreview {
 
     public static Optional<ResourceLocation> pinnedRecipe(Player player) {
         return player.getExistingData(PINNED_RECIPE);
+    }
+
+    /** The recipe viewer to name in texts. Only right on the player's side. EMI replaces JEI's screens when both are there. */
+    static String recipeViewerName() {
+        return ModList.get().isLoaded("emi") ? "EMI" : "JEI";
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {

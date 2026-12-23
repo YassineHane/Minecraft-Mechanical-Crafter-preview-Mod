@@ -2,9 +2,9 @@ Building a big recipe in Create's Mechanical Crafters usually means switching ba
 
 ## What it adds
 
-**Mechanical Crafter Blueprints** in four sizes (3x3, 5x5, 7x7 and 9x9). They show the recipe you pinned in JEI.
+**Mechanical Crafter Blueprints** in four sizes (3x3, 5x5, 7x7 and 9x9). They show the recipe you pinned in JEI or EMI.
 
-- **Pin a recipe:** click the pin button next to a Mechanical Crafting recipe in JEI. Regular shaped recipes in JEI's "Automated Shaped Crafting" tab work too.
+- **Pin a recipe:** click the pin button next to a Mechanical Crafting recipe in JEI or EMI. Regular shaped recipes in the "Automated Shaped Crafting" tab work too.
 - **Read it in your hand:** hold a blueprint in either hand to see the recipe. Hold right-click to raise it for a closer look.
 - **Fill the crafters:** with the blueprint in either hand, right-click the front of a Mechanical Crafter. The items go from your inventory into the right places in the connected crafters. If something is missing, the mod puts in what you have and tells you what else you need.
 - **Use your backpack:** with Sophisticated Backpacks installed, items that are not in your inventory come from your active backpack, the one its own key opens. If you carry several, the others are not touched.
@@ -36,6 +36,7 @@ These upgrades can't be made in Mechanical Crafters.
 - Minecraft 1.21.1 with NeoForge 21.1.219 or newer
 - Create 6.0 or newer
 - Just Enough Items (JEI) 19.27 or newer
+- Optional: EMI 1.1.12 or newer. Keep JEI installed too, because EMI gets Create's recipes from it.
 - Optional: Sophisticated Backpacks
 
 To play on a server, install the mod on both the server and every player's game.

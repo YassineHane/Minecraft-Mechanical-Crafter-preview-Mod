@@ -15,16 +15,12 @@ import com.vizpasjuste.mechanicalcrafterpreview.BlueprintSize;
 import com.vizpasjuste.mechanicalcrafterpreview.CrafterGrid;
 import com.vizpasjuste.mechanicalcrafterpreview.MechanicalCrafterPreview;
 
-import mezz.jei.api.gui.IRecipeLayoutDrawable;
-import mezz.jei.api.recipe.RecipeType;
-import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -56,7 +52,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 
 /**
  * Plays through the mod on its own, logs PASS/FAIL lines and saves screenshots. Started by the runs in build.gradle.
- * The normal test plays recipes, board, walls, hang and persistence in one world, or only the part that is asked for.
+ * The normal test plays recipes, pin, board, walls, hang and persistence in one world, or only the part that is asked for.
  * The parts pack (inside a copy of the modpack) and photos (only takes pictures for the mod's page) have their own runs.
  *
  * To keep it short: wait for ticks or for a condition instead of a fixed time, and let one scene check several things.
@@ -80,6 +76,7 @@ public class AutoTest {
     private static final int TICKS_BETWEEN_CLICKS = 8;
 
     private final Minecraft mc = Minecraft.getInstance();
+    private RecipeViewer viewer;
     private boolean started;
     private int failures;
     private volatile int clientTicks;
@@ -135,6 +132,7 @@ public class AutoTest {
     }
 
     private void run() {
+        viewer = RecipeViewer.installed();
         // Opening a world while resources are still loading would hang the game
         sleep(500);
         waitFor("the title screen", () -> fromClient(() -> mc.getOverlay() == null));
@@ -165,7 +163,7 @@ public class AutoTest {
 
         String only = System.getProperty("devtest.part", "all");
         switch (only) {
-            case "all" -> List.of("recipes", "board", "walls", "hang", "persistence").forEach(this::play);
+            case "all" -> List.of("recipes", "pin", "board", "walls", "hang", "persistence").forEach(this::play);
             default -> play(only);
         }
     }
@@ -176,6 +174,7 @@ public class AutoTest {
         command("time set noon");
         switch (part) {
             case "recipes" -> recipes();
+            case "pin" -> pin();
             case "board" -> board();
             case "walls" -> walls();
             case "hang" -> hang();
@@ -214,26 +213,37 @@ public class AutoTest {
                 .isPresent();
     }
 
-    /** Pinning in JEI, what the board looks like, and clicks that must be left to Create. */
+    /** Pinning by really clicking the button in the recipe viewer. */
+    private void pin() {
+        setPinned(null);
+        pin("create:mechanical_crafting", GENERATOR, "02_pin");
+        check("pin: clicking the button pins the recipe", GENERATOR.equals(pinned()));
+        pin("create:automatic_shaped", PISTON, "03_pin_automatic_shaped");
+        check("pin: shaped crafting can be pinned, and replaces the first", PISTON.equals(pinned()));
+        pin("create:mechanical_crafting", GIANT_WHEEL, "04_pin_9x9");
+        check("pin: a 9x9 recipe can be pinned", GIANT_WHEEL.equals(pinned()));
+        pin("create:mechanical_crafting", "mechanical_crafter_preview_devtest:ten", "05_pin_too_large");
+        check("pin: a recipe over 9x9 can't be pinned", GIANT_WHEEL.equals(pinned()));
+        pin("create:mechanical_crafting", GIANT_WHEEL, "05_pin_already_pinned");
+        check("pin: clicking the button again unpins", pinned() == null);
+        closeScreens();
+        stand(0.5, 3.0);
+        carry(blueprint(), ItemStack.EMPTY);
+        click();
+        check("pin: with nothing pinned, a crafter says to pin one in " + viewer.name() + " (" + message() + ")",
+                message().contains("recipe in " + viewer.name() + " first"));
+        String tooltip = fromClient(() -> blueprint().getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level),
+                mc.player, net.minecraft.world.item.TooltipFlag.NORMAL).get(1).getString());
+        check("pin: the item says to pin in " + viewer.name() + " (" + tooltip + ")", tooltip.endsWith("in " + viewer.name()));
+    }
+
+    /** What the board looks like, and clicks that must be left to Create. */
     private void board() {
         setPinned(null);
         stand(0.5, 5.5);
         carry(ItemStack.EMPTY, blueprint());
         ticks(12);
         shot("01_blank");
-
-        // Pin by really clicking JEI's button
-        pin("create:mechanical_crafting", GENERATOR, "02_jei");
-        check("board: clicking the button pins the recipe", GENERATOR.equals(pinned()));
-        pin("create:automatic_shaped", PISTON, "03_jei_automatic_shaped");
-        check("board: shaped crafting can be pinned, and replaces the first", PISTON.equals(pinned()));
-        pin("create:mechanical_crafting", GIANT_WHEEL, "04_jei_9x9");
-        check("board: a 9x9 recipe can be pinned", GIANT_WHEEL.equals(pinned()));
-        pin("create:mechanical_crafting", "mechanical_crafter_preview_devtest:ten", "05_jei_too_large");
-        check("board: a recipe over 9x9 can't be pinned", GIANT_WHEEL.equals(pinned()));
-        pin("create:mechanical_crafting", GIANT_WHEEL, null);
-        check("board: clicking the button again unpins", pinned() == null);
-        closeScreens();
 
         // Walking speed, at rest and raised
         setPinned(GENERATOR);
@@ -1014,18 +1024,11 @@ public class AutoTest {
         });
     }
 
-    /** Shows one recipe in JEI and clicks our button, the one right above the bookmark button. */
+    /** Shows one recipe in the recipe viewer and clicks our button. */
     private void pin(String category, String recipe, String screenshot) {
-        client(() -> showRecipe(category, recipe));
+        client(() -> viewer.show(ResourceLocation.parse(category), ResourceLocation.parse(recipe)));
         ticks(6);
-        int[] mouse = fromClient(() -> {
-            IRecipeLayoutDrawable<?> layout = DevJeiPlugin.runtime.getRecipesGui().getVisibleRecipeLayouts().getFirst();
-            Rect2i area = layout.getSideButtonArea(Integer.getInteger("devtest.buttonIndex", 1));
-            Rect2i panel = layout.getRect();
-            return new int[] {
-                    panel.getX() + area.getX() + area.getWidth() / 2,
-                    panel.getY() + area.getY() + area.getHeight() / 2};
-        });
+        int[] mouse = fromClient(viewer::pinButton);
         // Hover it, so that the screenshot shows the tooltip
         client(() -> {
             double scale = mc.getWindow().getGuiScale();
@@ -1042,7 +1045,7 @@ public class AutoTest {
         roundTrip();
     }
 
-    /** JEI only sees clicks that come in through Minecraft's mouse handler, like those of a real mouse. */
+    /** Recipe viewers only see clicks that come in through Minecraft's mouse handler, like those of a real mouse. */
     private void mouseButton(int[] at, int action) {
         try {
             double scale = mc.getWindow().getGuiScale();
@@ -1057,19 +1060,6 @@ public class AutoTest {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    private <T> void showRecipe(String category, String recipe) {
-        var recipes = DevJeiPlugin.runtime.getRecipeManager();
-        @SuppressWarnings("unchecked")
-        RecipeType<T> type = (RecipeType<T>) recipes.getRecipeType(ResourceLocation.parse(category)).orElseThrow();
-        IRecipeCategory<T> jeiCategory = recipes.getRecipeCategory(type);
-        List<T> found = recipes.createRecipeLookup(type).get()
-                .filter(r -> r instanceof RecipeHolder<?> h && h.id().equals(ResourceLocation.parse(recipe))).toList();
-        if (found.isEmpty()) {
-            throw new IllegalStateException("JEI does not list " + recipe + " in " + category);
-        }
-        DevJeiPlugin.runtime.getRecipesGui().showRecipes(jeiCategory, found, List.of());
     }
 
     /** One right-click, once everything before it has reached the client. */
@@ -1141,7 +1131,7 @@ public class AutoTest {
 
     private void waitForWorld() {
         waitFor("the world to load", () -> fromClient(
-                () -> mc.player != null && mc.level != null && mc.screen == null && DevJeiPlugin.runtime != null));
+                () -> mc.player != null && mc.level != null && mc.screen == null && viewer.isReady()));
         ticks(20);
         lastClick = 0;
     }
