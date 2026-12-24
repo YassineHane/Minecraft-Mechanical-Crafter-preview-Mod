@@ -7,19 +7,14 @@ The mod is now also available for Minecraft 1.20.1 with Forge. It does everythin
 - It needs Create 6.0 or newer. Sophisticated Backpacks is optional, as before.
 - To pin recipes, use JEI 15.40 or newer, or EMI with TooManyRecipeViewers (TMRV).
 
-**JEI is no longer required**
-
-- You can now use EMI with TooManyRecipeViewers (TMRV) instead of JEI. EMI next to JEI still works too.
-- If you have no recipe viewer that can pin recipes, the blueprint tells you what to install.
-
-## 0.6.0
-
 **Pin recipes in EMI**
 
-If you use EMI, the pin button is now there too, to the right of each Mechanical Crafting recipe. It works the same as in JEI.
+If you use EMI, the pin button is now there too, to the right of each Mechanical Crafting recipe. It works the same as in JEI, and the blueprint's texts name the one you use.
 
-- The blueprint's texts name the one you use, JEI or EMI.
-- EMI is optional. Keep JEI installed next to it, because EMI gets Create's recipes from JEI.
+**JEI is no longer required**
+
+- You can now use EMI with TooManyRecipeViewers (TMRV) instead of JEI. EMI next to JEI works too.
+- If you have no recipe viewer that can pin recipes, the blueprint tells you what to install.
 
 ## 0.5.0
 
